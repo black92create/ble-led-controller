@@ -139,7 +139,6 @@ class LedBleManager(
                         writeRaw(spec, cmd)
                         delay(120)
                     }
-                    // 再接続時に、そのゾーンの前回色・明るさ・電源状態を自動引き継ぎ
                     val saved: SavedLedState = prefs.load(zoneForSpec(spec))
                     val sr = scaleColor(saved.r, saved.brightness)
                     val sg = scaleColor(saved.g, saved.brightness)
