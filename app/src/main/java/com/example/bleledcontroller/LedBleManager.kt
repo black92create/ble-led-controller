@@ -89,7 +89,7 @@ class LedBleManager(
     }
 
     private fun loadSavedForSpec(spec: LedDeviceSpec): SavedLedState {
-        return prefs.loadZone(zoneForSpec(spec))
+        return prefs.load(zoneForSpec(spec))
     }
 
 
