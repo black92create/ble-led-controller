@@ -87,7 +87,6 @@ class MainActivity : ComponentActivity() {
 private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     val statuses by manager.statuses.collectAsState()
 
-    // 0: ヘッドライト, 1: 車内照明
     var activeTab by remember { mutableIntStateOf(0) }
     var selectedZone by remember { mutableStateOf("angel_eye") }
 
