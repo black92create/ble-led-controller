@@ -1,16 +1,30 @@
 package com.example.bleledcontroller
 
 import android.annotation.SuppressLint
-import android.bluetooth.*
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -26,17 +40,26 @@ class LedBleManager(
 
     private val gattMap = ConcurrentHashMap<String, BluetoothGatt>()
     private val charMap = ConcurrentHashMap<String, BluetoothGattCharacteristic>()
+    private val writeMutexMap = ConcurrentHashMap<String, Mutex>()
     private val seqCounter = AtomicInteger(0)
 
     private val _statuses = MutableStateFlow(
         LedDeviceSpec.TARGETS.associate { it.id to ConnState.DISCONNECTED }
     )
-    val statuses: StateFlow<Map<String, ConnState>> = _statuses
+    val statuses: StateFlow> = _statuses
 
     private val _ledState = MutableStateFlow(prefs.load())
     val ledState: StateFlow<SavedLedState> = _ledState
 
     private var isScanning = false
+    private var scanStopJob: Job? = null
+    private var retryJob: Job? = null
+    private var retryAttempt = 0
+
+    private val retryDelaysMs = listOf(5_000L, 10_000L, 20_000L, 30_000L)
+
+    private fun mutexFor(deviceId: String): Mutex =
+        writeMutexMap.computeIfAbsent(deviceId) { Mutex() }
 
     private fun zoneForSpec(spec: LedDeviceSpec): String {
         return when (spec.id) {
@@ -65,28 +88,149 @@ class LedBleManager(
         _statuses.update { it + (id to state) }
     }
 
-    @SuppressLint("MissingPermission")
-    fun startAutoConnect() {
-        val scanner = adapter?.bluetoothLeScanner ?: return
-        if (isScanning) return
-        isScanning = true
+    private fun loadSavedForSpec(spec: LedDeviceSpec): SavedLedState {
+        val zoneFallback = prefs.loadZone(zoneForSpec(spec))
+        return runCatching {
+            val method = prefs.javaClass.getMethod("loadDevice", String::class.java)
+            (method.invoke(prefs, spec.id) as? SavedLedState) ?: zoneFallback
+        }.getOrDefault(zoneFallback)
+    }
 
+    private fun saveDevicePowerIndividual(spec: LedDeviceSpec, on: Boolean) {
+        val saved = runCatching {
+            val method = prefs.javaClass.getMethod("saveDevicePower", String::class.java, Boolean::class.javaPrimitiveType)
+            method.invoke(prefs, spec.id, on)
+            true
+        }.getOrDefault(false)
+        if (!saved) {
+            prefs.saveZonePower(zoneForSpec(spec), on)
+        }
+    }
+
+    private fun saveDeviceColorIndividual(spec: LedDeviceSpec, r: Int, g: Int, b: Int, brightness: Int, isOn: Boolean) {
+        val saved = runCatching {
+            val cMethod = prefs.javaClass.getMethod(
+                "saveDeviceColor",
+                String::class.java,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType
+            )
+            val bMethod = prefs.javaClass.getMethod(
+                "saveDeviceBrightness",
+                String::class.java,
+                Int::class.javaPrimitiveType
+            )
+            val pMethod = prefs.javaClass.getMethod(
+                "saveDevicePower",
+                String::class.java,
+                Boolean::class.javaPrimitiveType
+            )
+            cMethod.invoke(prefs, spec.id, r, g, b)
+            bMethod.invoke(prefs, spec.id, brightness)
+            pMethod.invoke(prefs, spec.id, isOn)
+            true
+        }.getOrDefault(false)
+        if (!saved) {
+            prefs.saveZoneColor(zoneForSpec(spec), r, g, b)
+            prefs.saveZoneBrightness(zoneForSpec(spec), brightness)
+            prefs.saveZonePower(zoneForSpec(spec), isOn)
+        }
+    }
+
+    private fun isStarlightSpec(spec: LedDeviceSpec): Boolean {
+        val byFlag = runCatching {
+            val field = spec.javaClass.getDeclaredField("requiresResponse")
+            field.isAccessible = true
+            field.getBoolean(spec)
+        }.getOrDefault(false)
+        return byFlag ||
+            spec.id.contains("star", ignoreCase = true) ||
+            spec.nameKeyword.contains("star", ignoreCase = true)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun startAutoConnect(resetRetry: Boolean = true) {
+        if (resetRetry) {
+            retryAttempt = 0
+            retryJob?.cancel()
+            cleanupStaleConnectingGatts()
+        }
+        val scanner = adapter?.bluetoothLeScanner ?: run {
+            scheduleRetryIfNeeded()
+            return
+        }
+        if (isScanning) return
+
+        isScanning = true
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
             .build()
 
-        scanner.startScan(null, settings, scanCallback)
-        scope.launch {
+        runCatching {
+            scanner.startScan(null, settings, scanCallback)
+        }.onFailure {
+            isScanning = false
+            scheduleRetryIfNeeded()
+            return
+        }
+
+        scanStopJob?.cancel()
+        scanStopJob = scope.launch {
             delay(12_000L)
-            stopScan()
+            stopScanInternal(scheduleRetry = true)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun cleanupStaleConnectingGatts() {
+        val current = _statuses.value
+        current.filterValues { it == ConnState.CONNECTING }.keys.forEach { id ->
+            charMap.remove(id)
+            gattMap.remove(id)?.let { gatt ->
+                runCatching { gatt.disconnect() }
+                runCatching { gatt.close() }
+            }
+            updateStatus(id, ConnState.DISCONNECTED)
         }
     }
 
     @SuppressLint("MissingPermission")
     fun stopScan() {
-        if (!isScanning) return
-        isScanning = false
-        runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
+        retryJob?.cancel()
+        stopScanInternal(scheduleRetry = false)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun stopScanInternal(scheduleRetry: Boolean) {
+        scanStopJob?.cancel()
+        if (isScanning) {
+            isScanning = false
+            runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
+        }
+        if (scheduleRetry) {
+            scheduleRetryIfNeeded()
+        }
+    }
+
+    private fun scheduleRetryIfNeeded() {
+        val hasDisconnected = _statuses.value.values.any { it != ConnState.CONNECTED }
+        if (!hasDisconnected) {
+            retryAttempt = 0
+            return
+        }
+        if (retryJob?.isActive == true) return
+
+        val delayMs = retryDelaysMs[retryAttempt.coerceAtMost(retryDelaysMs.lastIndex)]
+        retryAttempt++
+
+        retryJob = scope.launch {
+            delay(delayMs)
+            if (_statuses.value.values.any { it != ConnState.CONNECTED }) {
+                cleanupStaleConnectingGatts()
+                startAutoConnect(resetRetry = false)
+            }
+        }
     }
 
     private val scanCallback = object : ScanCallback() {
@@ -119,14 +263,19 @@ class LedBleManager(
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 charMap.remove(spec.id)
                 gattMap.remove(spec.id)
-                gatt.close()
+                runCatching { gatt.close() }
                 updateStatus(spec.id, ConnState.DISCONNECTED)
+                scheduleRetryIfNeeded()
             }
         }
 
         @SuppressLint("MissingPermission")
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                updateStatus(spec.id, ConnState.DISCONNECTED)
+                scheduleRetryIfNeeded()
+                return
+            }
             val targetChar = gatt.services
                 .flatMap { it.characteristics }
                 .firstOrNull { it.uuid == spec.writeCharUuid }
@@ -134,12 +283,14 @@ class LedBleManager(
             if (targetChar != null) {
                 charMap[spec.id] = targetChar
                 updateStatus(spec.id, ConnState.CONNECTED)
+                retryAttempt = 0
+
                 scope.launch {
                     spec.initCommands().forEach { cmd ->
                         writeRaw(spec, cmd)
                         delay(120)
                     }
-                    val saved: SavedLedState = prefs.load(zoneForSpec(spec))
+                    val saved = loadSavedForSpec(spec)
                     val sr = scaleColor(saved.r, saved.brightness)
                     val sg = scaleColor(saved.g, saved.brightness)
                     val sb = scaleColor(saved.b, saved.brightness)
@@ -152,6 +303,7 @@ class LedBleManager(
                 }
             } else {
                 updateStatus(spec.id, ConnState.DISCONNECTED)
+                scheduleRetryIfNeeded()
             }
         }
     }
@@ -161,58 +313,69 @@ class LedBleManager(
         val sg = scaleColor(g, brightness)
         val sb = scaleColor(b, brightness)
 
+        val targets = specsForZone(zone)
         if (zone == "all") {
-            listOf("all", "eyeline", "angel_eye", "interior").forEach { z ->
+            listOf("eyeline", "angel_eye", "interior").forEach { z ->
                 prefs.saveZoneColor(z, r, g, b)
                 prefs.saveZoneBrightness(z, brightness)
                 prefs.saveZonePower(z, true)
+            }
+            targets.forEach { spec ->
+                saveDeviceColorIndividual(spec, r, g, b, brightness, isOn = true)
             }
             _ledState.value = SavedLedState(r, g, b, brightness, true)
         } else {
             prefs.saveZoneColor(zone, r, g, b)
             prefs.saveZoneBrightness(zone, brightness)
             prefs.saveZonePower(zone, true)
+            targets.forEach { spec ->
+                saveDeviceColorIndividual(spec, r, g, b, brightness, isOn = true)
+            }
         }
 
-        val targets = specsForZone(zone)
         scope.launch {
             val seq = nextSeq()
             targets.forEach { spec ->
                 writeRaw(spec, spec.colorCommand(sr, sg, sb, seq))
-                delay(40)
+                delay(if (isStarlightSpec(spec)) 120 else 40)
             }
         }
     }
 
     fun setZonePower(zone: String, on: Boolean) {
+        val targets = specsForZone(zone)
         if (zone == "all") {
-            listOf("all", "eyeline", "angel_eye", "interior").forEach { z ->
+            listOf("eyeline", "angel_eye", "interior").forEach { z ->
                 prefs.saveZonePower(z, on)
+            }
+            targets.forEach { spec ->
+                saveDevicePowerIndividual(spec, on)
             }
             _ledState.value = _ledState.value.copy(isOn = on)
         } else {
             prefs.saveZonePower(zone, on)
+            targets.forEach { spec ->
+                saveDevicePowerIndividual(spec, on)
+            }
         }
 
-        val targets = specsForZone(zone)
         scope.launch {
             val seq = nextSeq()
             targets.forEach { spec ->
-                val saved = prefs.load(zoneForSpec(spec))
+                val saved = loadSavedForSpec(spec)
                 val sr = scaleColor(saved.r, saved.brightness)
                 val sg = scaleColor(saved.g, saved.brightness)
                 val sb = scaleColor(saved.b, saved.brightness)
                 writeRaw(spec, spec.powerCommand(on, sr, sg, sb, seq))
-                delay(40)
+                delay(if (isStarlightSpec(spec)) 120 else 40)
             }
         }
     }
 
     fun setSinglePower(spec: LedDeviceSpec, on: Boolean) {
-        val zone = zoneForSpec(spec)
-        prefs.saveZonePower(zone, on)
+        saveDevicePowerIndividual(spec, on)
         scope.launch {
-            val saved = prefs.load(zone)
+            val saved = loadSavedForSpec(spec)
             val sr = scaleColor(saved.r, saved.brightness)
             val sg = scaleColor(saved.g, saved.brightness)
             val sb = scaleColor(saved.b, saved.brightness)
@@ -221,31 +384,42 @@ class LedBleManager(
     }
 
     @SuppressLint("MissingPermission")
-    private fun writeRaw(spec: LedDeviceSpec, payload: ByteArray) {
+    private suspend fun writeRaw(spec: LedDeviceSpec, payload: ByteArray) {
         val gatt = gattMap[spec.id] ?: return
         val characteristic = charMap[spec.id] ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            gatt.writeCharacteristic(
-                characteristic,
-                payload,
-                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            )
+        val requiresResponse = isStarlightSpec(spec)
+        val writeType = if (requiresResponse) {
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         } else {
-            @Suppress("DEPRECATION")
-            characteristic.value = payload
-            @Suppress("DEPRECATION")
-            characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            @Suppress("DEPRECATION")
-            gatt.writeCharacteristic(characteristic)
+            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        }
+
+        mutexFor(spec.id).withLock {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                gatt.writeCharacteristic(characteristic, payload, writeType)
+            } else {
+                @Suppress("DEPRECATION")
+                characteristic.value = payload
+                @Suppress("DEPRECATION")
+                characteristic.writeType = writeType
+                @Suppress("DEPRECATION")
+                gatt.writeCharacteristic(characteristic)
+            }
+            if (requiresResponse) {
+                delay(100)
+            }
         }
     }
 
     @SuppressLint("MissingPermission")
     fun release() {
+        retryJob?.cancel()
+        scanStopJob?.cancel()
         stopScan()
         gattMap.values.forEach { runCatching { it.close() } }
         gattMap.clear()
         charMap.clear()
+        writeMutexMap.clear()
         scope.cancel()
     }
 }
