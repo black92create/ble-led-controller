@@ -143,8 +143,7 @@ class LedBleManager(
                     val sr = scaleColor(saved.r, saved.brightness)
                     val sg = scaleColor(saved.g, saved.brightness)
                     val sb = scaleColor(saved.b, saved.brightness)
-                    val powerOn: Boolean = saved.isOn
-                    val restoreCmd = if (powerOn) {
+                    val restoreCmd = if (saved.isOn) {
                         spec.colorCommand(sr, sg, sb, nextSeq())
                     } else {
                         spec.powerCommand(false, sr, sg, sb, nextSeq())
