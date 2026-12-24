@@ -10,28 +10,67 @@ data class ZoneColorState(
     val brightness: Int
 )
 
+// LedBleManager 互換用の保存状態モデル
+data class SavedLedState(
+    val r: Int = 255,
+    val g: Int = 255,
+    val b: Int = 255,
+    val brightness: Int = 100,
+    val isOn: Boolean = true
+)
+
 class LedPrefs(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("e92_led_prefs", Context.MODE_PRIVATE)
 
     fun saveZone(zone: String, r: Int, g: Int, b: Int, brightness: Int) {
+        val current = load(zone)
         prefs.edit()
             .putInt("zone_${zone}_r", r.coerceIn(0, 255))
             .putInt("zone_${zone}_g", g.coerceIn(0, 255))
             .putInt("zone_${zone}_b", b.coerceIn(0, 255))
             .putInt("zone_${zone}_bright", brightness.coerceIn(0, 100))
+            .putBoolean("zone_${zone}_on", current.isOn)
             .apply()
     }
 
     fun loadZone(zone: String): ZoneColorState {
-        return ZoneColorState(
+        val s = load(zone)
+        return ZoneColorState(s.r, s.g, s.b, s.brightness)
+    }
+
+    // --- LedBleManager 互換 API ---
+    fun load(zone: String): SavedLedState {
+        return SavedLedState(
             r = prefs.getInt("zone_${zone}_r", 255).coerceIn(0, 255),
             g = prefs.getInt("zone_${zone}_g", 255).coerceIn(0, 255),
             b = prefs.getInt("zone_${zone}_b", 255).coerceIn(0, 255),
-            brightness = prefs.getInt("zone_${zone}_bright", 100).coerceIn(0, 100)
+            brightness = prefs.getInt("zone_${zone}_bright", 100).coerceIn(0, 100),
+            isOn = prefs.getBoolean("zone_${zone}_on", true)
         )
     }
 
+    fun saveZoneColor(zone: String, r: Int, g: Int, b: Int) {
+        prefs.edit()
+            .putInt("zone_${zone}_r", r.coerceIn(0, 255))
+            .putInt("zone_${zone}_g", g.coerceIn(0, 255))
+            .putInt("zone_${zone}_b", b.coerceIn(0, 255))
+            .apply()
+    }
+
+    fun saveZoneBrightness(zone: String, brightness: Int) {
+        prefs.edit()
+            .putInt("zone_${zone}_bright", brightness.coerceIn(0, 100))
+            .apply()
+    }
+
+    fun saveZonePower(zone: String, isOn: Boolean) {
+        prefs.edit()
+            .putBoolean("zone_${zone}_on", isOn)
+            .apply()
+    }
+
+    // --- カスタムカラー 1〜5 ---
     fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int) {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
@@ -60,6 +99,7 @@ class LedPrefs(context: Context) {
         }
     }
 
+    // --- スロット別明るさ保存 ---
     fun saveSlotBrightness(slot: Int, brightness: Int) {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
