@@ -7,11 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,15 +28,17 @@ import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     private lateinit var manager: LedBleManager
+    private lateinit var prefs: LedPrefs
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        manager = LedBleManager(this, LedPrefs(this))
+        prefs = LedPrefs(this)
+        manager = LedBleManager(this, prefs)
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    ControllerScreen(manager)
+                    ControllerScreen(manager, prefs)
                 }
             }
         }
@@ -43,14 +50,21 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ControllerScreen(manager: LedBleManager) {
+private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     val statuses by manager.statuses.collectAsState()
     val saved by manager.ledState.collectAsState()
 
     var r by remember(saved) { mutableFloatStateOf(saved.r.toFloat()) }
     var g by remember(saved) { mutableFloatStateOf(saved.g.toFloat()) }
     var b by remember(saved) { mutableFloatStateOf(saved.b.toFloat()) }
+
+    var customColors by remember { mutableStateOf(prefs.loadCustomColors()) }
+
+    // グループ定義
+    val headlightIds = setOf("eyeline", "angel_eye")
+    val interiorIds = setOf("ambient_main", "ambient_upper", "star_mat")
 
     val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -77,7 +91,10 @@ private fun ControllerScreen(manager: LedBleManager) {
     )
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding() // ← これで時計との重なりを解消！
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -93,6 +110,45 @@ private fun ControllerScreen(manager: LedBleManager) {
                 TextButton(onClick = { manager.startAutoConnect() }) {
                     Text("再探索")
                 }
+            }
+        }
+
+        // グループ操作ボタン
+        item {
+            Text("グループ操作", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        LedDeviceSpec.TARGETS.filter { it.id in headlightIds }
+                            .forEach { manager.setSinglePower(it, true) }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("ヘッドライト ON") }
+                OutlinedButton(
+                    onClick = {
+                        LedDeviceSpec.TARGETS.filter { it.id in headlightIds }
+                            .forEach { manager.setSinglePower(it, false) }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("OFF") }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        LedDeviceSpec.TARGETS.filter { it.id in interiorIds }
+                            .forEach { manager.setSinglePower(it, true) }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("内装 ON") }
+                OutlinedButton(
+                    onClick = {
+                        LedDeviceSpec.TARGETS.filter { it.id in interiorIds }
+                            .forEach { manager.setSinglePower(it, false) }
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("OFF") }
             }
         }
 
@@ -117,19 +173,63 @@ private fun ControllerScreen(manager: LedBleManager) {
             }
         }
 
+        // カスタムカラー5個保存スロット
+        item {
+            Text("カスタム保存（タップで適用 / 長押しで今の色を保存）", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                customColors.forEachIndexed { index, c ->
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(c.r, c.g, c.b))
+                            .border(2.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                            .combinedClickable(
+                                onClick = {
+                                    r = c.r.toFloat()
+                                    g = c.g.toFloat()
+                                    b = c.b.toFloat()
+                                    manager.setAllColor(c.r, c.g, c.b)
+                                },
+                                onLongClick = {
+                                    val ri = r.toInt()
+                                    val gi = g.toInt()
+                                    val bi = b.toInt()
+                                    prefs.saveCustomColor(index, ri, gi, bi)
+                                    customColors = prefs.loadCustomColors()
+                                }
+                            )
+                    )
+                }
+            }
+        }
+
         item {
             Text("RGB調整: (${r.toInt()}, ${g.toInt()}, ${b.toInt()})", style = MaterialTheme.typography.titleMedium)
-            Slider(value = r, onValueChange = { r = it }, valueRange = 0f..255f,
-                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) })
-            Slider(value = g, onValueChange = { g = it }, valueRange = 0f..255f,
-                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) })
-            Slider(value = b, onValueChange = { b = it }, valueRange = 0f..255f,
-                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) })
+            Slider(
+                value = r,
+                onValueChange = { r = it },
+                valueRange = 0f..255f,
+                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) }
+            )
+            Slider(
+                value = g,
+                onValueChange = { g = it },
+                valueRange = 0f..255f,
+                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) }
+            )
+            Slider(
+                value = b,
+                onValueChange = { b = it },
+                valueRange = 0f..255f,
+                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) }
+            )
         }
 
         item {
             HorizontalDivider()
-            Text("5系統 接続状態", style = MaterialTheme.typography.titleMedium)
+            Text("5系統 接続状態（個別操作）", style = MaterialTheme.typography.titleMedium)
         }
 
         items(LedDeviceSpec.TARGETS) { spec ->
