@@ -1,88 +1,74 @@
 package com.example.bleledcontroller
 
 import android.content.Context
+import android.content.SharedPreferences
 
-data class SavedLedState(
-    val r: Int = 255,
-    val g: Int = 220,
-    val b: Int = 0,
-    val brightness: Int = 100, // 0..100
-    val isOn: Boolean = true
-)
-
-data class CustomColor(
+data class ZoneColorState(
     val r: Int,
     val g: Int,
-    val b: Int
+    val b: Int,
+    val brightness: Int
 )
 
 class LedPrefs(context: Context) {
-    private val prefs = context.getSharedPreferences("ble_led_prefs", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("e92_led_prefs", Context.MODE_PRIVATE)
 
-    // 全体（互換用）
-    fun load(): SavedLedState = loadZone("all")
-
-    fun saveColor(r: Int, g: Int, b: Int) {
-        saveZoneColor("all", r, g, b)
+    fun saveZone(zone: String, r: Int, g: Int, b: Int, brightness: Int) {
+        prefs.edit()
+            .putInt("zone_${zone}_r", r.coerceIn(0, 255))
+            .putInt("zone_${zone}_g", g.coerceIn(0, 255))
+            .putInt("zone_${zone}_b", b.coerceIn(0, 255))
+            .putInt("zone_${zone}_bright", brightness.coerceIn(0, 100))
+            .apply()
     }
 
-    fun savePower(isOn: Boolean) {
-        prefs.edit().putBoolean("is_on", isOn).apply()
-    }
-
-    // ゾーン別（"all", "eyeline", "angel_eye", "interior"）
-    fun loadZone(zone: String): SavedLedState {
-        return SavedLedState(
-            r = prefs.getInt("${zone}_r", prefs.getInt("r", 255)),
-            g = prefs.getInt("${zone}_g", prefs.getInt("g", 220)),
-            b = prefs.getInt("${zone}_b", prefs.getInt("b", 0)),
-            brightness = prefs.getInt("${zone}_brightness", 100),
-            isOn = prefs.getBoolean("${zone}_is_on", prefs.getBoolean("is_on", true))
+    fun loadZone(zone: String): ZoneColorState {
+        return ZoneColorState(
+            r = prefs.getInt("zone_${zone}_r", 255).coerceIn(0, 255),
+            g = prefs.getInt("zone_${zone}_g", 255).coerceIn(0, 255),
+            b = prefs.getInt("zone_${zone}_b", 255).coerceIn(0, 255),
+            brightness = prefs.getInt("zone_${zone}_bright", 100).coerceIn(0, 100)
         )
     }
 
-    fun saveZoneColor(zone: String, r: Int, g: Int, b: Int) {
+    fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int) {
+        val idx = slot.coerceIn(0, 4)
         prefs.edit()
-            .putInt("${zone}_r", r.coerceIn(0, 255))
-            .putInt("${zone}_g", g.coerceIn(0, 255))
-            .putInt("${zone}_b", b.coerceIn(0, 255))
+            .putInt("custom_${idx}_r", r.coerceIn(0, 255))
+            .putInt("custom_${idx}_g", g.coerceIn(0, 255))
+            .putInt("custom_${idx}_b", b.coerceIn(0, 255))
             .apply()
     }
 
-    fun saveZoneBrightness(zone: String, brightness: Int) {
-        prefs.edit()
-            .putInt("${zone}_brightness", brightness.coerceIn(0, 100))
-            .apply()
-    }
-
-    fun saveZonePower(zone: String, isOn: Boolean) {
-        prefs.edit().putBoolean("${zone}_is_on", isOn).apply()
-    }
-
-    fun loadCustomColors(): List<CustomColor> {
+    fun loadCustomColors(): List<ZoneColorState> {
         val defaults = listOf(
-            CustomColor(255, 220, 0),   // 黄
-            CustomColor(255, 255, 255), // 白
-            CustomColor(0, 200, 255),   // アイスブルー
-            CustomColor(255, 0, 0),     // 赤
-            CustomColor(180, 0, 255)    // 紫
+            ZoneColorState(255, 255, 255, 100),
+            ZoneColorState(255, 165, 0, 100),
+            ZoneColorState(180, 0, 255, 100),
+            ZoneColorState(0, 210, 255, 100),
+            ZoneColorState(255, 0, 0, 100)
         )
-        return (0 until 5).map { index ->
-            val def = defaults[index]
-            CustomColor(
-                r = prefs.getInt("custom_${index}_r", def.r),
-                g = prefs.getInt("custom_${index}_g", def.g),
-                b = prefs.getInt("custom_${index}_b", def.b)
+        return (0 until 5).map { idx ->
+            val def = defaults[idx]
+            ZoneColorState(
+                r = prefs.getInt("custom_${idx}_r", def.r).coerceIn(0, 255),
+                g = prefs.getInt("custom_${idx}_g", def.g).coerceIn(0, 255),
+                b = prefs.getInt("custom_${idx}_b", def.b).coerceIn(0, 255),
+                brightness = loadSlotBrightness(idx, def.brightness)
             )
         }
     }
 
-    fun saveCustomColor(index: Int, r: Int, g: Int, b: Int) {
-        if (index !in 0 until 5) return
+    fun saveSlotBrightness(slot: Int, brightness: Int) {
+        val idx = slot.coerceIn(0, 4)
         prefs.edit()
-            .putInt("custom_${index}_r", r.coerceIn(0, 255))
-            .putInt("custom_${index}_g", g.coerceIn(0, 255))
-            .putInt("custom_${index}_b", b.coerceIn(0, 255))
+            .putInt("slot_bright_$idx", brightness.coerceIn(0, 100))
             .apply()
+    }
+
+    fun loadSlotBrightness(slot: Int, defaultValue: Int = 100): Int {
+        val idx = slot.coerceIn(0, 4)
+        return prefs.getInt("slot_bright_$idx", defaultValue).coerceIn(0, 100)
     }
 }
