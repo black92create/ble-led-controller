@@ -31,15 +31,33 @@ class LedBleManager(
     private val _statuses = MutableStateFlow(
         LedDeviceSpec.TARGETS.associate { it.id to ConnState.DISCONNECTED }
     )
-    val statuses: StateFlow<Map<String, ConnState>
-> = _statuses
-
-
+    val statuses: StateFlow> = _statuses
 
     private val _ledState = MutableStateFlow(prefs.load())
     val ledState: StateFlow<SavedLedState> = _ledState
 
     private var isScanning = false
+
+    private fun zoneForSpec(spec: LedDeviceSpec): String {
+        return when (spec.id) {
+            "eyeline" -> "eyeline"
+            "angel_eye" -> "angel_eye"
+            else -> "interior"
+        }
+    }
+
+    private fun specsForZone(zone: String): List<LedDeviceSpec> {
+        return when (zone) {
+            "eyeline" -> LedDeviceSpec.TARGETS.filter { it.id == "eyeline" }
+            "angel_eye" -> LedDeviceSpec.TARGETS.filter { it.id == "angel_eye" }
+            "interior" -> LedDeviceSpec.TARGETS.filter { it.id != "eyeline" && it.id != "angel_eye" }
+            else -> LedDeviceSpec.TARGETS
+        }
+    }
+
+    private fun scaleColor(value: Int, brightness: Int): Int {
+        return ((value.coerceIn(0, 255) * brightness.coerceIn(0, 100)) / 100).coerceIn(0, 255)
+    }
 
     private val scanCallback = object : ScanCallback() {
         @SuppressLint("MissingPermission")
@@ -108,11 +126,15 @@ class LedBleManager(
                         writeRaw(spec, cmd)
                         delay(120)
                     }
-                    val saved = _ledState.value
+                    // 再接続時に、そのゾーンの前回の色・明るさ・電源状態を自動引き継ぎ
+                    val saved = prefs.loadZone(zoneForSpec(spec))
+                    val sr = scaleColor(saved.r, saved.brightness)
+                    val sg = scaleColor(saved.g, saved.brightness)
+                    val sb = scaleColor(saved.b, saved.brightness)
                     val restoreCmd = if (saved.isOn) {
-                        spec.colorCommand(saved.r, saved.g, saved.b, nextSeq())
+                        spec.colorCommand(sr, sg, sb, nextSeq())
                     } else {
-                        spec.powerCommand(false, saved.r, saved.g, saved.b, nextSeq())
+                        spec.powerCommand(false, sr, sg, sb, nextSeq())
                     }
                     writeRaw(spec, restoreCmd)
                 }
@@ -122,36 +144,73 @@ class LedBleManager(
         }
     }
 
-    fun setAllColor(r: Int, g: Int, b: Int) {
-        prefs.saveColor(r, g, b)
-        prefs.savePower(true)
-        _ledState.value = SavedLedState(r, g, b, true)
+    fun setZoneColor(zone: String, r: Int, g: Int, b: Int, brightness: Int) {
+        val sr = scaleColor(r, brightness)
+        val sg = scaleColor(g, brightness)
+        val sb = scaleColor(b, brightness)
+
+        if (zone == "all") {
+            listOf("all", "eyeline", "angel_eye", "interior").forEach { z ->
+                prefs.saveZoneColor(z, r, g, b)
+                prefs.saveZoneBrightness(z, brightness)
+                prefs.saveZonePower(z, true)
+            }
+            _ledState.value = SavedLedState(r, g, b, brightness, true)
+        } else {
+            prefs.saveZoneColor(zone, r, g, b)
+            prefs.saveZoneBrightness(zone, brightness)
+            prefs.saveZonePower(zone, true)
+        }
+
+        val targets = specsForZone(zone)
         scope.launch {
             val seq = nextSeq()
-            LedDeviceSpec.TARGETS.forEach { spec ->
-                writeRaw(spec, spec.colorCommand(r, g, b, seq))
+            targets.forEach { spec ->
+                writeRaw(spec, spec.colorCommand(sr, sg, sb, seq))
                 delay(40)
             }
         }
+    }
+
+    fun setZonePower(zone: String, on: Boolean) {
+        if (zone == "all") {
+            listOf("all", "eyeline", "angel_eye", "interior").forEach { z ->
+                prefs.saveZonePower(z, on)
+            }
+            _ledState.value = _ledState.value.copy(isOn = on)
+        } else {
+            prefs.saveZonePower(zone, on)
+        }
+
+        val targets = specsForZone(zone)
+        scope.launch {
+            val seq = nextSeq()
+            targets.forEach { spec ->
+                val saved = prefs.loadZone(zoneForSpec(spec))
+                val sr = scaleColor(saved.r, saved.brightness)
+                val sg = scaleColor(saved.g, saved.brightness)
+                val sb = scaleColor(saved.b, saved.brightness)
+                writeRaw(spec, spec.powerCommand(on, sr, sg, sb, seq))
+                delay(40)
+            }
+        }
+    }
+
+    fun setAllColor(r: Int, g: Int, b: Int) {
+        setZoneColor("all", r, g, b, prefs.loadZone("all").brightness)
     }
 
     fun setAllPower(on: Boolean) {
-        val current = _ledState.value
-        prefs.savePower(on)
-        _ledState.value = current.copy(isOn = on)
-        scope.launch {
-            val seq = nextSeq()
-            LedDeviceSpec.TARGETS.forEach { spec ->
-                writeRaw(spec, spec.powerCommand(on, current.r, current.g, current.b, seq))
-                delay(40)
-            }
-        }
+        setZonePower("all", on)
     }
 
     fun setSinglePower(spec: LedDeviceSpec, on: Boolean) {
-        val current = _ledState.value
+        val saved = prefs.loadZone(zoneForSpec(spec))
+        val sr = scaleColor(saved.r, saved.brightness)
+        val sg = scaleColor(saved.g, saved.brightness)
+        val sb = scaleColor(saved.b, saved.brightness)
         scope.launch {
-            writeRaw(spec, spec.powerCommand(on, current.r, current.g, current.b, nextSeq()))
+            writeRaw(spec, spec.powerCommand(on, sr, sg, sb, nextSeq()))
         }
     }
 
