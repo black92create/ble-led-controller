@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.*
 
-// E92 LIGHTS カラーパレット
+// E92 LIGHT カラーパレット
 private val CockpitBg = Color(0xFF0A0B0E)
 private val CockpitCard = Color(0xFF14161C)
 private val CockpitCardAlt = Color(0xFF1C1F27)
@@ -99,8 +99,20 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     var brightness by remember(selectedZone) { mutableFloatStateOf(zoneSaved.brightness.toFloat()) }
 
     var customColors by remember { mutableStateOf(prefs.loadCustomColors()) }
+    // スロット1〜5ごとの明るさ（初期値は現在のゾーン明るさ）
+    val slotBrightness = remember {
+        mutableStateListOf(
+            zoneSaved.brightness.toFloat(),
+            zoneSaved.brightness.toFloat(),
+            zoneSaved.brightness.toFloat(),
+            zoneSaved.brightness.toFloat(),
+            zoneSaved.brightness.toFloat()
+        )
+    }
+
     var showColorDialog by remember { mutableStateOf(false) }
     var saveTargetSlot by remember { mutableIntStateOf(0) }
+    var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     val activeColor = Color(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
     val connectedCount = statuses.values.count { it == ConnState.CONNECTED }
@@ -149,12 +161,13 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         "アイスブルー" to Triple(0, 210, 255)
     )
 
-    // カスタムカラー作成ダイアログ（スロット1〜5選択付き）
+    // カスタムカラー作成ダイアログ（スロット1〜5＋明るさ保存）
     if (showColorDialog) {
-        var dr by remember { mutableIntStateOf(r) }
-        var dg by remember { mutableIntStateOf(g) }
-        var db by remember { mutableIntStateOf(b) }
-        var dBright by remember { mutableFloatStateOf(brightness) }
+        val initSlotBright = slotBrightness.getOrElse(saveTargetSlot) { brightness }
+        var dr by remember(saveTargetSlot) { mutableIntStateOf(r) }
+        var dg by remember(saveTargetSlot) { mutableIntStateOf(g) }
+        var db by remember(saveTargetSlot) { mutableIntStateOf(b) }
+        var dBright by remember(saveTargetSlot) { mutableFloatStateOf(initSlotBright) }
 
         AlertDialog(
             onDismissRequest = { showColorDialog = false },
@@ -236,6 +249,10 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 Button(
                     onClick = {
                         r = dr; g = dg; b = db; brightness = dBright
+                        if (saveTargetSlot in slotBrightness.indices) {
+                            slotBrightness[saveTargetSlot] = dBright
+                        }
+                        selectedSlotIndex = saveTargetSlot
                         prefs.saveCustomColor(saveTargetSlot, dr, dg, db)
                         customColors = prefs.loadCustomColors()
                         manager.setZoneColor(selectedZone, dr, dg, db, dBright.toInt())
@@ -274,7 +291,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "E92 LIGHTS",
+                    text = "E92 LIGHT",
                     color = TextPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
@@ -480,7 +497,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     }
                 }
 
-                // 明るさバー
+                // 明るさバー（選択中スロットがあればその明るさも連動更新）
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -499,6 +516,9 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             inactiveTrackColor = CockpitBorder
                         ),
                         onValueChangeFinished = {
+                            selectedSlotIndex?.let { idx ->
+                                if (idx in slotBrightness.indices) slotBrightness[idx] = brightness
+                            }
                             manager.setZoneColor(selectedZone, r, g, b, brightness.toInt())
                         }
                     )
@@ -561,7 +581,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // カスタムカラー保存スロット
+        // カスタムカラー保存スロット（色＋明るさの両方を適用・同期）
         item {
             Column(
                 modifier = Modifier
@@ -577,41 +597,65 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("CUSTOM SLOTS", color = TextMuted, fontSize = 11.sp, letterSpacing = 1.2.sp)
-                    Text("タップ適用 / 長押し・＋で保存", color = TextMuted, fontSize = 10.sp)
+                    Text("タップで色+明るさ適用 / 長押し・＋で保存", color = TextMuted, fontSize = 10.sp)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     customColors.forEachIndexed { index, c ->
+                        val slotBright = slotBrightness.getOrElse(index) { brightness }
+                        val isSlotSelected = selectedSlotIndex == index
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(c.r, c.g, c.b))
+                                    .border(
+                                        width = if (isSlotSelected) 2.dp else 1.5.dp,
+                                        color = if (isSlotSelected) AccentGold else Color.White.copy(alpha = 0.4f),
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                    .combinedClickable(
+                                        onClick = {
+                                            r = c.r; g = c.g; b = c.b
+                                            brightness = slotBright
+                                            selectedSlotIndex = index
+                                            manager.setZoneColor(selectedZone, c.r, c.g, c.b, slotBright.toInt())
+                                        },
+                                        onLongClick = {
+                                            saveTargetSlot = index
+                                            showColorDialog = true
+                                        }
+                                    )
+                            )
+                            Text(
+                                "${slotBright.toInt()}%",
+                                color = if (isSlotSelected) AccentGold else TextMuted,
+                                fontSize = 9.sp
+                            )
+                        }
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(c.r, c.g, c.b))
-                                .border(1.5.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                                .combinedClickable(
-                                    onClick = {
-                                        r = c.r; g = c.g; b = c.b
-                                        manager.setZoneColor(selectedZone, c.r, c.g, c.b, brightness.toInt())
-                                    },
-                                    onLongClick = {
-                                        saveTargetSlot = index
-                                        showColorDialog = true
-                                    }
-                                )
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(CockpitCardAlt)
-                            .border(1.5.dp, TextMuted, RoundedCornerShape(12.dp))
-                            .clickable { showColorDialog = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("+", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                                .background(CockpitCardAlt)
+                                .border(1.5.dp, TextMuted, RoundedCornerShape(12.dp))
+                                .clickable { showColorDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("+", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                        }
+                        Text("追加", color = TextMuted, fontSize = 9.sp)
                     }
                 }
             }
