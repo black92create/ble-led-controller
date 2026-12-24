@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.*
 
-// E92 LIGHT カラーパレット
 private val CockpitBg = Color(0xFF0A0B0E)
 private val CockpitCard = Color(0xFF14161C)
 private val CockpitCardAlt = Color(0xFF1C1F27)
@@ -99,14 +98,13 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     var brightness by remember(selectedZone) { mutableFloatStateOf(zoneSaved.brightness.toFloat()) }
 
     var customColors by remember { mutableStateOf(prefs.loadCustomColors()) }
-    // スロット1〜5ごとの明るさ（初期値は現在のゾーン明るさ）
     val slotBrightness = remember {
         mutableStateListOf(
-            zoneSaved.brightness.toFloat(),
-            zoneSaved.brightness.toFloat(),
-            zoneSaved.brightness.toFloat(),
-            zoneSaved.brightness.toFloat(),
-            zoneSaved.brightness.toFloat()
+            prefs.loadSlotBrightness(0, zoneSaved.brightness).toFloat(),
+            prefs.loadSlotBrightness(1, zoneSaved.brightness).toFloat(),
+            prefs.loadSlotBrightness(2, zoneSaved.brightness).toFloat(),
+            prefs.loadSlotBrightness(3, zoneSaved.brightness).toFloat(),
+            prefs.loadSlotBrightness(4, zoneSaved.brightness).toFloat()
         )
     }
 
@@ -161,7 +159,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         "アイスブルー" to Triple(0, 210, 255)
     )
 
-    // カスタムカラー作成ダイアログ（スロット1〜5＋明るさ保存）
     if (showColorDialog) {
         val initSlotBright = slotBrightness.getOrElse(saveTargetSlot) { brightness }
         var dr by remember(saveTargetSlot) { mutableIntStateOf(r) }
@@ -254,6 +251,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         }
                         selectedSlotIndex = saveTargetSlot
                         prefs.saveCustomColor(saveTargetSlot, dr, dg, db)
+                        prefs.saveSlotBrightness(saveTargetSlot, dBright.toInt())
+                        prefs.saveZone(selectedZone, dr, dg, db, dBright.toInt())
                         customColors = prefs.loadCustomColors()
                         manager.setZoneColor(selectedZone, dr, dg, db, dBright.toInt())
                         showColorDialog = false
@@ -283,7 +282,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // ヘッダー
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -322,7 +320,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // 「ヘッドライト」/「車内照明」2タブ切替
         item {
             Row(
                 modifier = Modifier
@@ -357,7 +354,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // タブ連動の実車ビジュアル（外装 ⇄ 内装）
         item {
             Box(
                 modifier = Modifier
@@ -394,7 +390,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // 部位選択カード
         items(currentZones) { (zoneId, title, sub) ->
             val saved = prefs.loadZone(zoneId)
             val isSelected = selectedZone == zoneId
@@ -438,7 +433,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // コントロールパネル（カラーサークル＋明るさ＋一括コピー）
         item {
             val currentLabel = zoneLabelsJa[selectedZone] ?: "選択部位"
             Column(
@@ -473,11 +467,11 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     onColorChanged = { nr, ng, nb -> r = nr; g = ng; b = nb },
                     onColorCommit = { nr, ng, nb ->
                         r = nr; g = ng; b = nb
+                        prefs.saveZone(selectedZone, nr, ng, nb, brightness.toInt())
                         manager.setZoneColor(selectedZone, nr, ng, nb, brightness.toInt())
                     }
                 )
 
-                // プリセットドット
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -491,13 +485,13 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                 .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
                                 .clickable {
                                     r = rgb.first; g = rgb.second; b = rgb.third
+                                    prefs.saveZone(selectedZone, rgb.first, rgb.second, rgb.third, brightness.toInt())
                                     manager.setZoneColor(selectedZone, rgb.first, rgb.second, rgb.third, brightness.toInt())
                                 }
                         )
                     }
                 }
 
-                // 明るさバー（選択中スロットがあればその明るさも連動更新）
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -517,14 +511,17 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         ),
                         onValueChangeFinished = {
                             selectedSlotIndex?.let { idx ->
-                                if (idx in slotBrightness.indices) slotBrightness[idx] = brightness
+                                if (idx in slotBrightness.indices) {
+                                    slotBrightness[idx] = brightness
+                                    prefs.saveSlotBrightness(idx, brightness.toInt())
+                                }
                             }
+                            prefs.saveZone(selectedZone, r, g, b, brightness.toInt())
                             manager.setZoneColor(selectedZone, r, g, b, brightness.toInt())
                         }
                     )
                 }
 
-                // RGB数値 & 全部位コピー
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -538,6 +535,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     )
                     OutlinedButton(
                         onClick = {
+                            prefs.saveZone("all", r, g, b, brightness.toInt())
                             manager.setZoneColor("all", r, g, b, brightness.toInt())
                         },
                         shape = RoundedCornerShape(10.dp),
@@ -550,7 +548,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     }
                 }
 
-                // ON / OFF
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -581,7 +578,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // カスタムカラー保存スロット（色＋明るさの両方を適用・同期）
         item {
             Column(
                 modifier = Modifier
@@ -625,6 +621,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                             r = c.r; g = c.g; b = c.b
                                             brightness = slotBright
                                             selectedSlotIndex = index
+                                            prefs.saveZone(selectedZone, c.r, c.g, c.b, slotBright.toInt())
                                             manager.setZoneColor(selectedZone, c.r, c.g, c.b, slotBright.toInt())
                                         },
                                         onLongClick = {
@@ -661,7 +658,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // 5系統 接続状態
         item {
             Text(
                 text = "DEVICE CHANNELS",
