@@ -31,8 +31,7 @@ class LedBleManager(
     private val _statuses = MutableStateFlow(
         LedDeviceSpec.TARGETS.associate { it.id to ConnState.DISCONNECTED }
     )
-    val statuses: StateFlow<Map<String, ConnState>
-> = _statuses
+    val statuses: StateFlow> = _statuses
 
     private val _ledState = MutableStateFlow(prefs.load())
     val ledState: StateFlow<SavedLedState> = _ledState
@@ -60,6 +59,36 @@ class LedBleManager(
         return ((value.coerceIn(0, 255) * brightness.coerceIn(0, 100)) / 100).coerceIn(0, 255)
     }
 
+    private fun nextSeq(): Int = seqCounter.incrementAndGet() and 0xFF
+
+    private fun updateStatus(id: String, state: ConnState) {
+        _statuses.update { it + (id to state) }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun startAutoConnect() {
+        val scanner = adapter?.bluetoothLeScanner ?: return
+        if (isScanning) return
+        isScanning = true
+
+        val settings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+
+        scanner.startScan(null, settings, scanCallback)
+        scope.launch {
+            delay(12_000L)
+            stopScan()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopScan() {
+        if (!isScanning) return
+        isScanning = false
+        runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
+    }
+
     private val scanCallback = object : ScanCallback() {
         @SuppressLint("MissingPermission")
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -82,24 +111,6 @@ class LedBleManager(
         }
     }
 
-    @SuppressLint("MissingPermission")
-    fun startAutoConnect() {
-        val scanner = adapter?.bluetoothLeScanner ?: return
-        if (isScanning) return
-        isScanning = true
-        val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-            .build()
-        scanner.startScan(null, settings, scanCallback)
-    }
-
-    @SuppressLint("MissingPermission")
-    fun stopScan() {
-        if (!isScanning) return
-        isScanning = false
-        runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
-    }
-
     private fun createGattCallback(spec: LedDeviceSpec) = object : BluetoothGattCallback() {
         @SuppressLint("MissingPermission")
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
@@ -113,6 +124,7 @@ class LedBleManager(
             }
         }
 
+        @SuppressLint("MissingPermission")
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             if (status != BluetoothGatt.GATT_SUCCESS) return
             val targetChar = gatt.services
@@ -127,12 +139,13 @@ class LedBleManager(
                         writeRaw(spec, cmd)
                         delay(120)
                     }
-                    // 再接続時に、そのゾーンの前回の色・明るさ・電源状態を自動引き継ぎ
-                    val saved = prefs.loadZone(zoneForSpec(spec))
+                    // 再接続時に、そのゾーンの前回色・明るさ・電源状態を自動引き継ぎ
+                    val saved: SavedLedState = prefs.load(zoneForSpec(spec))
                     val sr = scaleColor(saved.r, saved.brightness)
                     val sg = scaleColor(saved.g, saved.brightness)
                     val sb = scaleColor(saved.b, saved.brightness)
-                    val restoreCmd = if (saved.isOn) {
+                    val powerOn: Boolean = saved.isOn
+                    val restoreCmd = if (powerOn) {
                         spec.colorCommand(sr, sg, sb, nextSeq())
                     } else {
                         spec.powerCommand(false, sr, sg, sb, nextSeq())
@@ -187,7 +200,7 @@ class LedBleManager(
         scope.launch {
             val seq = nextSeq()
             targets.forEach { spec ->
-                val saved = prefs.loadZone(zoneForSpec(spec))
+                val saved = prefs.load(zoneForSpec(spec))
                 val sr = scaleColor(saved.r, saved.brightness)
                 val sg = scaleColor(saved.g, saved.brightness)
                 val sb = scaleColor(saved.b, saved.brightness)
@@ -197,20 +210,14 @@ class LedBleManager(
         }
     }
 
-    fun setAllColor(r: Int, g: Int, b: Int) {
-        setZoneColor("all", r, g, b, prefs.loadZone("all").brightness)
-    }
-
-    fun setAllPower(on: Boolean) {
-        setZonePower("all", on)
-    }
-
     fun setSinglePower(spec: LedDeviceSpec, on: Boolean) {
-        val saved = prefs.loadZone(zoneForSpec(spec))
-        val sr = scaleColor(saved.r, saved.brightness)
-        val sg = scaleColor(saved.g, saved.brightness)
-        val sb = scaleColor(saved.b, saved.brightness)
+        val zone = zoneForSpec(spec)
+        prefs.saveZonePower(zone, on)
         scope.launch {
+            val saved = prefs.load(zone)
+            val sr = scaleColor(saved.r, saved.brightness)
+            val sg = scaleColor(saved.g, saved.brightness)
+            val sb = scaleColor(saved.b, saved.brightness)
             writeRaw(spec, spec.powerCommand(on, sr, sg, sb, nextSeq()))
         }
     }
@@ -218,34 +225,27 @@ class LedBleManager(
     @SuppressLint("MissingPermission")
     private fun writeRaw(spec: LedDeviceSpec, payload: ByteArray) {
         val gatt = gattMap[spec.id] ?: return
-        val ch = charMap[spec.id] ?: return
-        val writeType = if (spec.writeWithoutResponse) {
-            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-        } else {
-            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        }
+        val characteristic = charMap[spec.id] ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            gatt.writeCharacteristic(ch, payload, writeType)
+            gatt.writeCharacteristic(
+                characteristic,
+                payload,
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            )
         } else {
             @Suppress("DEPRECATION")
-            ch.writeType = writeType
+            characteristic.value = payload
             @Suppress("DEPRECATION")
-            ch.value = payload
+            characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
             @Suppress("DEPRECATION")
-            gatt.writeCharacteristic(ch)
+            gatt.writeCharacteristic(characteristic)
         }
-    }
-
-    private fun nextSeq(): Int = seqCounter.getAndIncrement() and 0xFF
-
-    private fun updateStatus(id: String, state: ConnState) {
-        _statuses.update { it + (id to state) }
     }
 
     @SuppressLint("MissingPermission")
     fun release() {
         stopScan()
-        gattMap.values.forEach { it.disconnect(); it.close() }
+        gattMap.values.forEach { runCatching { it.close() } }
         gattMap.clear()
         charMap.clear()
         scope.cancel()
