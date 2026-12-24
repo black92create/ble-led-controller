@@ -308,7 +308,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(if (connectedCount > 0) Color(0xFF2EE67D) else Color(0xFF6B7280))
+                            .background(if ((connectedCount as? Int ?: 0) > 0) Color(0xFF2EE67D) else Color(0xFF6B7280))
+
                     )
                     Text(
                         text = "$connectedCount/$totalCount 接続・再探索",
