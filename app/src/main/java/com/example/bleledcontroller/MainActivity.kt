@@ -674,6 +674,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 ConnState.CONNECTED -> Color(0xFF2EE67D)
                 ConnState.CONNECTING -> Color(0xFFFFC107)
                 ConnState.DISCONNECTED -> Color(0xFF4B5563)
+    else -> Color(0xFF4B5563)
+
             }
             Row(
                 modifier = Modifier
