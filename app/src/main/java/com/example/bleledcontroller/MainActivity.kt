@@ -142,7 +142,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         "パープル" to Triple(180, 0, 255)
     )
 
-    // カラーサークルで色を作ってスロットに保存するモーダル
+    // カラーサークルで色を作ってスロット1〜5に保存するダイアログ
     if (showColorDialog) {
         var dr by remember { mutableIntStateOf(r) }
         var dg by remember { mutableIntStateOf(g) }
@@ -153,12 +153,43 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             onDismissRequest = { showColorDialog = false },
             containerColor = CockpitCard,
             title = {
-                Text(
-                    "カスタムカラー作成（スロット ${saveTargetSlot + 1}）",
-                    color = TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "カスタムカラー作成（スロット ${saveTargetSlot + 1}）",
+                        color = TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        (0 until 5).forEach { idx ->
+                            val isSelected = saveTargetSlot == idx
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) MLightBlue.copy(alpha = 0.25f) else CockpitCardAlt)
+                                    .border(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) MLightBlue else CockpitBorder,
+                                        shape = RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { saveTargetSlot = idx }
+                                    .padding(vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "${idx + 1}",
+                                    color = if (isSelected) TextPrimary else TextMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
             },
             text = {
                 Column(
@@ -709,13 +740,11 @@ private fun ColorWheelPicker(
             val radius = min(size.width, size.height) / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
 
-            // 色相環（スイープグラデーション）
             drawCircle(
                 brush = Brush.sweepGradient(hueColors, center = center),
                 radius = radius,
                 center = center
             )
-            // 中心の白グラデーション（彩度表現）
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(Color.White, Color.Transparent),
@@ -726,7 +755,6 @@ private fun ColorWheelPicker(
                 center = center
             )
 
-            // 現在の選択位置に照準（クロスヘア）を描画
             val angleRad = Math.toRadians(hsv[0].toDouble())
             val dist = hsv[1] * radius
             val px = center.x + (cos(angleRad) * dist).toFloat()
