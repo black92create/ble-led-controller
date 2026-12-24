@@ -8,19 +8,19 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -33,22 +33,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.*
 
-// コックピット用カラーパレット
-private val CockpitBg = Color(0xFF07090D)
-private val CockpitCard = Color(0xFF11151D)
-private val CockpitCardAlt = Color(0xFF171C26)
-private val CockpitBorder = Color(0xFF252C3A)
+// E92 LIGHTS カラーパレット
+private val CockpitBg = Color(0xFF0A0B0E)
+private val CockpitCard = Color(0xFF14161C)
+private val CockpitCardAlt = Color(0xFF1C1F27)
+private val CockpitBorder = Color(0xFF282C36)
+private val AccentGold = Color(0xFFE5C491)
 private val TextPrimary = Color(0xFFF3F6FA)
-private val TextMuted = Color(0xFF8A95A8)
-
-private val MLightBlue = Color(0xFF00A3E0)
-private val MDarkBlue = Color(0xFF1C69D4)
-private val MRed = Color(0xFFE31D2B)
+private val TextMuted = Color(0xFF8A92A2)
 
 class MainActivity : ComponentActivity() {
     private lateinit var manager: LedBleManager
@@ -89,20 +88,9 @@ class MainActivity : ComponentActivity() {
 private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     val statuses by manager.statuses.collectAsState()
 
-    val zones = listOf(
-        "all" to "ALL",
-        "eyeline" to "EYELINE",
-        "angel_eye" to "ANGEL EYE",
-        "interior" to "INTERIOR"
-    )
-    val zoneLabelsJa = mapOf(
-        "all" to "一括",
-        "eyeline" to "アイライン",
-        "angel_eye" to "イカリング",
-        "interior" to "内装"
-    )
-
-    var selectedZone by remember { mutableStateOf("all") }
+    // 0: ヘッドライト, 1: 車内照明
+    var activeTab by remember { mutableIntStateOf(0) }
+    var selectedZone by remember { mutableStateOf("angel_eye") }
 
     val zoneSaved = remember(selectedZone) { prefs.loadZone(selectedZone) }
     var r by remember(selectedZone) { mutableIntStateOf(zoneSaved.r) }
@@ -134,15 +122,34 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         launcher.launch(perms)
     }
 
-    val presets = listOf(
-        "イエロー" to Triple(255, 220, 0),
-        "ホワイト" to Triple(255, 255, 255),
-        "アイスブルー" to Triple(0, 200, 255),
-        "レッド" to Triple(255, 0, 0),
-        "パープル" to Triple(180, 0, 255)
+    val headlightZones = listOf(
+        Triple("angel_eye", "イカリング", "Angel Eyes"),
+        Triple("eyeline", "アイライン", "Eyeline LED"),
+        Triple("all", "一括（全体）", "All Lights")
+    )
+    val interiorZones = listOf(
+        Triple("interior", "車内照明", "Ambient / Starlight"),
+        Triple("all", "一括（全体）", "All Lights")
+    )
+    val currentZones = if (activeTab == 0) headlightZones else interiorZones
+
+    val zoneLabelsJa = mapOf(
+        "all" to "一括",
+        "eyeline" to "アイライン",
+        "angel_eye" to "イカリング",
+        "interior" to "車内照明"
     )
 
-    // カラーサークルで色を作ってスロット1〜5に保存するダイアログ
+    val presets = listOf(
+        "ホワイト" to Triple(255, 255, 255),
+        "アンバー" to Triple(255, 165, 0),
+        "レッド" to Triple(255, 0, 0),
+        "パープル" to Triple(180, 0, 255),
+        "ブルー" to Triple(40, 120, 255),
+        "アイスブルー" to Triple(0, 210, 255)
+    )
+
+    // カスタムカラー作成ダイアログ（スロット1〜5選択付き）
     if (showColorDialog) {
         var dr by remember { mutableIntStateOf(r) }
         var dg by remember { mutableIntStateOf(g) }
@@ -170,10 +177,10 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) MLightBlue.copy(alpha = 0.25f) else CockpitCardAlt)
+                                    .background(if (isSelected) AccentGold.copy(alpha = 0.25f) else CockpitCardAlt)
                                     .border(
                                         width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) MLightBlue else CockpitBorder,
+                                        color = if (isSelected) AccentGold else CockpitBorder,
                                         shape = RoundedCornerShape(8.dp)
                                     )
                                     .clickable { saveTargetSlot = idx }
@@ -197,16 +204,10 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     ColorWheelPicker(
-                        r = dr,
-                        g = dg,
-                        b = db,
-                        modifier = Modifier.size(220.dp),
-                        onColorChanged = { nr, ng, nb ->
-                            dr = nr; dg = ng; db = nb
-                        },
-                        onColorCommit = { nr, ng, nb ->
-                            dr = nr; dg = ng; db = nb
-                        }
+                        r = dr, g = dg, b = db,
+                        modifier = Modifier.size(210.dp),
+                        onColorChanged = { nr, ng, nb -> dr = nr; dg = ng; db = nb },
+                        onColorCommit = { nr, ng, nb -> dr = nr; dg = ng; db = nb }
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -217,11 +218,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         RgbBadge("B", db, Color(0xFF1E88E5))
                     }
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            "明るさ: ${dBright.toInt()}%",
-                            color = TextPrimary,
-                            fontSize = 12.sp
-                        )
+                        Text("明るさ: ${dBright.toInt()}%", color = TextPrimary, fontSize = 12.sp)
                         Slider(
                             value = dBright,
                             onValueChange = { dBright = it },
@@ -245,7 +242,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         showColorDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MLightBlue,
+                        containerColor = AccentGold,
                         contentColor = Color.Black
                     )
                 ) {
@@ -271,103 +268,162 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     ) {
         // ヘッダー
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "BMW E92 335i",
-                            color = TextMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 2.sp
-                        )
-                        Text(
-                            text = "LED COCKPIT v1.1",
-                            color = TextPrimary,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(CockpitCard)
-                            .border(1.dp, CockpitBorder, RoundedCornerShape(50))
-                            .clickable { manager.startAutoConnect() }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(if (connectedCount > 0) Color(0xFF2EE67D) else Color(0xFF6B7280))
-                        )
-                        Text(
-                            text = "$connectedCount/$totalCount 接続・再探索",
-                            color = TextPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                ) {
-                    Box(Modifier.weight(1f).fillMaxHeight().background(MLightBlue))
-                    Box(Modifier.weight(1f).fillMaxHeight().background(MDarkBlue))
-                    Box(Modifier.weight(1f).fillMaxHeight().background(MRed))
-                }
-            }
-        }
-
-        // マスター電源
-        item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = { manager.setZonePower("all", true) },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = activeColor.copy(alpha = 0.9f),
-                        contentColor = Color.Black
-                    )
+                Text(
+                    text = "E92 LIGHTS",
+                    color = TextPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(CockpitCard)
+                        .border(1.dp, CockpitBorder, RoundedCornerShape(50))
+                        .clickable { manager.startAutoConnect() }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("一括 ON", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-                OutlinedButton(
-                    onClick = { manager.setZonePower("all", false) },
-                    modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = CockpitCard,
-                        contentColor = TextPrimary
-                    ),
-                    border = ButtonDefaults.outlinedButtonBorder.copy(
-                        width = 1.dp,
-                        brush = Brush.horizontalGradient(listOf(CockpitBorder, CockpitBorder))
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(if (connectedCount > 0) Color(0xFF2EE67D) else Color(0xFF6B7280))
                     )
-                ) {
-                    Text("一括 OFF", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(
+                        text = "$connectedCount/$totalCount 接続・再探索",
+                        color = TextPrimary,
+                        fontSize = 11.sp
+                    )
                 }
             }
         }
 
-        // ゾーン選択 & カラーサークルカード
+        // 「ヘッドライト」/「車内照明」2タブ切替
         item {
-            val currentLabel = zoneLabelsJa[selectedZone] ?: "一括"
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CockpitCard)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("ヘッドライト", "車内照明").forEachIndexed { idx, label ->
+                    val isSelected = activeTab == idx
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(if (isSelected) AccentGold else Color.Transparent)
+                            .clickable {
+                                activeTab = idx
+                                selectedZone = if (idx == 0) "angel_eye" else "interior"
+                            }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (isSelected) Color.Black else TextMuted,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        // タブ連動の実車ビジュアル（外装 ⇄ 内装）
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(1.dp, CockpitBorder, RoundedCornerShape(18.dp))
+            ) {
+                Crossfade(targetState = activeTab, label = "car_visual") { tab ->
+                    Image(
+                        painter = painterResource(
+                            id = if (tab == 0) R.drawable.ic_launcher else R.drawable.interior_bg
+                        ),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.6f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (activeTab == 0) "EXTERIOR" else "INTERIOR",
+                        color = TextPrimary.copy(alpha = 0.85f),
+                        fontSize = 10.sp,
+                        letterSpacing = 1.sp
+                    )
+                }
+            }
+        }
+
+        // 部位選択カード
+        items(currentZones) { (zoneId, title, sub) ->
+            val saved = prefs.loadZone(zoneId)
+            val isSelected = selectedZone == zoneId
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(CockpitCard)
+                    .border(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) AccentGold else CockpitBorder,
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                    .clickable { selectedZone = zoneId }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(Color(saved.r, saved.g, saved.b))
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                    )
+                    Column {
+                        Text(title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(sub, color = TextMuted, fontSize = 11.sp)
+                    }
+                }
+                Text(
+                    text = "${saved.brightness}%",
+                    color = if (isSelected) AccentGold else TextMuted,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+
+        // コントロールパネル（カラーサークル＋明るさ＋一括コピー）
+        item {
+            val currentLabel = zoneLabelsJa[selectedZone] ?: "選択部位"
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -378,88 +434,49 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // ゾーンチップ
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    zones.forEach { (id, shortEn) ->
-                        val isSelected = selectedZone == id
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) activeColor.copy(alpha = 0.16f) else CockpitCardAlt)
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) activeColor else CockpitBorder,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .clickable { selectedZone = id }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = zoneLabelsJa[id] ?: shortEn,
-                                color = if (isSelected) TextPrimary else TextMuted,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
+                    Text(currentLabel, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Box(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(activeColor)
+                            .border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(6.dp))
+                    )
                 }
 
-                // タッチ操作できるカラーサークル
                 ColorWheelPicker(
-                    r = r,
-                    g = g,
-                    b = b,
-                    modifier = Modifier.size(230.dp),
-                    onColorChanged = { nr, ng, nb ->
-                        r = nr; g = ng; b = nb
-                    },
+                    r = r, g = g, b = b,
+                    modifier = Modifier.size(210.dp),
+                    onColorChanged = { nr, ng, nb -> r = nr; g = ng; b = nb },
                     onColorCommit = { nr, ng, nb ->
                         r = nr; g = ng; b = nb
                         manager.setZoneColor(selectedZone, nr, ng, nb, brightness.toInt())
                     }
                 )
 
-                // RGB数値バッジ
+                // プリセットドット
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    RgbBadge("R", r, Color(0xFFE53935))
-                    RgbBadge("G", g, Color(0xFF43A047))
-                    RgbBadge("B", b, Color(0xFF1E88E5))
-                }
-
-                // 選択ゾーン個別ON/OFF
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = { manager.setZonePower(selectedZone, true) },
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CockpitCardAlt,
-                            contentColor = activeColor
+                    presets.forEach { (_, rgb) ->
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(rgb.first, rgb.second, rgb.third))
+                                .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
+                                .clickable {
+                                    r = rgb.first; g = rgb.second; b = rgb.third
+                                    manager.setZoneColor(selectedZone, rgb.first, rgb.second, rgb.third, brightness.toInt())
+                                }
                         )
-                    ) {
-                        Text("$currentLabel ON", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = { manager.setZonePower(selectedZone, false) },
-                        modifier = Modifier.weight(1f).height(40.dp),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CockpitCardAlt,
-                            contentColor = TextMuted
-                        )
-                    ) {
-                        Text("$currentLabel OFF", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -469,21 +486,16 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("明るさ", color = TextMuted, fontSize = 12.sp)
-                        Text(
-                            "${brightness.toInt()}%",
-                            color = TextPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("明るさ (RGB比)", color = TextMuted, fontSize = 12.sp)
+                        Text("${brightness.toInt()}%", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = brightness,
                         onValueChange = { brightness = it },
                         valueRange = 0f..100f,
                         colors = SliderDefaults.colors(
-                            thumbColor = activeColor,
-                            activeTrackColor = activeColor,
+                            thumbColor = AccentGold,
+                            activeTrackColor = AccentGold,
                             inactiveTrackColor = CockpitBorder
                         ),
                         onValueChangeFinished = {
@@ -491,10 +503,65 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         }
                     )
                 }
+
+                // RGB数値 & 全部位コピー
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "RGB $r · $g · $b",
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            manager.setZoneColor("all", r, g, b, brightness.toInt())
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        border = ButtonDefaults.outlinedButtonBorder.copy(
+                            width = 1.dp,
+                            brush = Brush.horizontalGradient(listOf(CockpitBorder, CockpitBorder))
+                        )
+                    ) {
+                        Text("全ゾーンにコピー", color = TextPrimary, fontSize = 11.sp)
+                    }
+                }
+
+                // ON / OFF
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { manager.setZonePower(selectedZone, true) },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AccentGold.copy(alpha = 0.22f),
+                            contentColor = AccentGold
+                        )
+                    ) {
+                        Text("$currentLabel ON", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = { manager.setZonePower(selectedZone, false) },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CockpitCardAlt,
+                            contentColor = TextMuted
+                        )
+                    ) {
+                        Text("$currentLabel OFF", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
+                }
             }
         }
 
-        // プリセット & カスタム保存スロット
+        // カスタムカラー保存スロット
         item {
             Column(
                 modifier = Modifier
@@ -503,37 +570,14 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     .background(CockpitCard)
                     .border(1.dp, CockpitBorder, RoundedCornerShape(18.dp))
                     .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("PRESETS", color = TextMuted, fontSize = 11.sp, letterSpacing = 1.2.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    presets.forEach { (_, rgb) ->
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(rgb.first, rgb.second, rgb.third))
-                                .border(1.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                                .clickable {
-                                    r = rgb.first; g = rgb.second; b = rgb.third
-                                    manager.setZoneColor(selectedZone, rgb.first, rgb.second, rgb.third, brightness.toInt())
-                                }
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = CockpitBorder)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     Text("CUSTOM SLOTS", color = TextMuted, fontSize = 11.sp, letterSpacing = 1.2.sp)
-                    Text("タップ適用 / 長押し・＋で編集保存", color = TextMuted, fontSize = 10.sp)
+                    Text("タップ適用 / 長押し・＋で保存", color = TextMuted, fontSize = 10.sp)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -545,7 +589,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                 .size(46.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(Color(c.r, c.g, c.b))
-                                .border(1.5.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                .border(1.5.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                                 .combinedClickable(
                                     onClick = {
                                         r = c.r; g = c.g; b = c.b
@@ -558,16 +602,13 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                 )
                         )
                     }
-                    // ＋ボタン（タップでカラーサークル作成ダイアログを開く）
                     Box(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(CockpitCardAlt)
                             .border(1.5.dp, TextMuted, RoundedCornerShape(12.dp))
-                            .clickable {
-                                showColorDialog = true
-                            },
+                            .clickable { showColorDialog = true },
                         contentAlignment = Alignment.Center
                     ) {
                         Text("+", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Light)
@@ -616,17 +657,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             .background(dotColor)
                     )
                     Column {
-                        Text(
-                            text = spec.displayName,
-                            color = TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "${spec.nameKeyword}  •  $st",
-                            color = TextMuted,
-                            fontSize = 11.sp
-                        )
+                        Text(spec.displayName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${spec.nameKeyword}  •  $st", color = TextMuted, fontSize = 11.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
