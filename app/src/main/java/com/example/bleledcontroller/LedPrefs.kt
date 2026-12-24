@@ -10,7 +10,6 @@ data class ZoneColorState(
     val brightness: Int
 )
 
-// LedBleManager 互換用の保存状態モデル
 data class SavedLedState(
     val r: Int = 255,
     val g: Int = 255,
@@ -39,7 +38,8 @@ class LedPrefs(context: Context) {
         return ZoneColorState(s.r, s.g, s.b, s.brightness)
     }
 
-    // --- LedBleManager 互換 API ---
+    fun load(): SavedLedState = load("all")
+
     fun load(zone: String): SavedLedState {
         return SavedLedState(
             r = prefs.getInt("zone_${zone}_r", 255).coerceIn(0, 255),
@@ -70,7 +70,6 @@ class LedPrefs(context: Context) {
             .apply()
     }
 
-    // --- カスタムカラー 1〜5 ---
     fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int) {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
@@ -99,7 +98,6 @@ class LedPrefs(context: Context) {
         }
     }
 
-    // --- スロット別明るさ保存 ---
     fun saveSlotBrightness(slot: Int, brightness: Int) {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
