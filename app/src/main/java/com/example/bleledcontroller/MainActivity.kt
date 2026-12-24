@@ -54,17 +54,22 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     val statuses by manager.statuses.collectAsState()
-    val saved by manager.ledState.collectAsState()
 
-    var r by remember(saved) { mutableFloatStateOf(saved.r.toFloat()) }
-    var g by remember(saved) { mutableFloatStateOf(saved.g.toFloat()) }
-    var b by remember(saved) { mutableFloatStateOf(saved.b.toFloat()) }
+    val zones = listOf(
+        "all" to "一括",
+        "eyeline" to "アイライン",
+        "angel_eye" to "イカリング",
+        "interior" to "内装"
+    )
+    var selectedZone by remember { mutableStateOf("all") }
+
+    val zoneSaved = remember(selectedZone) { prefs.loadZone(selectedZone) }
+    var r by remember(selectedZone) { mutableFloatStateOf(zoneSaved.r.toFloat()) }
+    var g by remember(selectedZone) { mutableFloatStateOf(zoneSaved.g.toFloat()) }
+    var b by remember(selectedZone) { mutableFloatStateOf(zoneSaved.b.toFloat()) }
+    var brightness by remember(selectedZone) { mutableFloatStateOf(zoneSaved.brightness.toFloat()) }
 
     var customColors by remember { mutableStateOf(prefs.loadCustomColors()) }
-
-    // グループ定義
-    val headlightIds = setOf("eyeline", "angel_eye")
-    val interiorIds = setOf("ambient_main", "ambient_upper", "star_mat")
 
     val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -93,18 +98,18 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding() // ← これで時計との重なりを解消！
+            .statusBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("BMW E92 BLE LED 統合", style = MaterialTheme.typography.headlineSmall)
+            Text("BMW E92 BLE LED 統合 v1.1", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { manager.setAllPower(true) }, modifier = Modifier.weight(1f)) {
+                Button(onClick = { manager.setZonePower("all", true) }, modifier = Modifier.weight(1f)) {
                     Text("一括 ON")
                 }
-                OutlinedButton(onClick = { manager.setAllPower(false) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { manager.setZonePower("all", false) }, modifier = Modifier.weight(1f)) {
                     Text("一括 OFF")
                 }
                 TextButton(onClick = { manager.startAutoConnect() }) {
@@ -113,47 +118,44 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        // グループ操作ボタン
+        // 操作対象ゾーンの切り替え
         item {
-            Text("グループ操作", style = MaterialTheme.typography.titleMedium)
+            Text("操作する場所を選択", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        LedDeviceSpec.TARGETS.filter { it.id in headlightIds }
-                            .forEach { manager.setSinglePower(it, true) }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text("ヘッドライト ON") }
-                OutlinedButton(
-                    onClick = {
-                        LedDeviceSpec.TARGETS.filter { it.id in headlightIds }
-                            .forEach { manager.setSinglePower(it, false) }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text("OFF") }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                zones.forEach { (id, label) ->
+                    FilterChip(
+                        selected = selectedZone == id,
+                        onClick = { selectedZone = id },
+                        label = { Text(label) }
+                    )
+                }
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = {
-                        LedDeviceSpec.TARGETS.filter { it.id in interiorIds }
-                            .forEach { manager.setSinglePower(it, true) }
-                    },
+                    onClick = { manager.setZonePower(selectedZone, true) },
                     modifier = Modifier.weight(1f)
-                ) { Text("内装 ON") }
+                ) {
+                    val label = zones.first { it.first == selectedZone }.second
+                    Text("$label ON")
+                }
                 OutlinedButton(
-                    onClick = {
-                        LedDeviceSpec.TARGETS.filter { it.id in interiorIds }
-                            .forEach { manager.setSinglePower(it, false) }
-                    },
+                    onClick = { manager.setZonePower(selectedZone, false) },
                     modifier = Modifier.weight(1f)
-                ) { Text("OFF") }
+                ) {
+                    val label = zones.first { it.first == selectedZone }.second
+                    Text("$label OFF")
+                }
             }
         }
 
         item {
-            Text("プリセット（一括）", style = MaterialTheme.typography.titleMedium)
+            val label = zones.first { it.first == selectedZone }.second
+            Text("プリセット（$label）", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 presets.forEach { (_, rgb) ->
@@ -166,7 +168,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                 r = rgb.first.toFloat()
                                 g = rgb.second.toFloat()
                                 b = rgb.third.toFloat()
-                                manager.setAllColor(rgb.first, rgb.second, rgb.third)
+                                manager.setZoneColor(selectedZone, rgb.first, rgb.second, rgb.third, brightness.toInt())
                             }
                     )
                 }
@@ -175,7 +177,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
 
         // カスタムカラー5個保存スロット
         item {
-            Text("カスタム保存（タップで適用 / 長押しで今の色を保存）", style = MaterialTheme.typography.titleMedium)
+            Text("カスタム保存（タップで適用 / 長押しで保存）", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 customColors.forEachIndexed { index, c ->
@@ -190,13 +192,10 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                     r = c.r.toFloat()
                                     g = c.g.toFloat()
                                     b = c.b.toFloat()
-                                    manager.setAllColor(c.r, c.g, c.b)
+                                    manager.setZoneColor(selectedZone, c.r, c.g, c.b, brightness.toInt())
                                 },
                                 onLongClick = {
-                                    val ri = r.toInt()
-                                    val gi = g.toInt()
-                                    val bi = b.toInt()
-                                    prefs.saveCustomColor(index, ri, gi, bi)
+                                    prefs.saveCustomColor(index, r.toInt(), g.toInt(), b.toInt())
                                     customColors = prefs.loadCustomColors()
                                 }
                             )
@@ -205,31 +204,51 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
+        // 明るさバー
+        item {
+            Text("明るさ: ${brightness.toInt()}%", style = MaterialTheme.typography.titleMedium)
+            Slider(
+                value = brightness,
+                onValueChange = { brightness = it },
+                valueRange = 0f..100f,
+                onValueChangeFinished = {
+                    manager.setZoneColor(selectedZone, r.toInt(), g.toInt(), b.toInt(), brightness.toInt())
+                }
+            )
+        }
+
+        // RGB調整バー
         item {
             Text("RGB調整: (${r.toInt()}, ${g.toInt()}, ${b.toInt()})", style = MaterialTheme.typography.titleMedium)
             Slider(
                 value = r,
                 onValueChange = { r = it },
                 valueRange = 0f..255f,
-                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) }
+                onValueChangeFinished = {
+                    manager.setZoneColor(selectedZone, r.toInt(), g.toInt(), b.toInt(), brightness.toInt())
+                }
             )
             Slider(
                 value = g,
                 onValueChange = { g = it },
                 valueRange = 0f..255f,
-                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) }
+                onValueChangeFinished = {
+                    manager.setZoneColor(selectedZone, r.toInt(), g.toInt(), b.toInt(), brightness.toInt())
+                }
             )
             Slider(
                 value = b,
                 onValueChange = { b = it },
                 valueRange = 0f..255f,
-                onValueChangeFinished = { manager.setAllColor(r.toInt(), g.toInt(), b.toInt()) }
+                onValueChangeFinished = {
+                    manager.setZoneColor(selectedZone, r.toInt(), g.toInt(), b.toInt(), brightness.toInt())
+                }
             )
         }
 
         item {
             HorizontalDivider()
-            Text("5系統 接続状態（個別操作）", style = MaterialTheme.typography.titleMedium)
+            Text("5系統 接続状態（個別ON/OFF）", style = MaterialTheme.typography.titleMedium)
         }
 
         items(LedDeviceSpec.TARGETS) { spec ->
