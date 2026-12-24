@@ -31,7 +31,7 @@ class LedBleManager(
     private val _statuses = MutableStateFlow(
         LedDeviceSpec.TARGETS.associate { it.id to ConnState.DISCONNECTED }
     )
-    val statuses: StateFlow> = _statuses
+    val statuses: StateFlow<Map<String, ConnState>> = _statuses
 
     private val _ledState = MutableStateFlow(prefs.load())
     val ledState: StateFlow<SavedLedState> = _ledState
