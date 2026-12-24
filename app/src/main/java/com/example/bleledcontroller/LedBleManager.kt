@@ -88,14 +88,10 @@ class LedBleManager(
         _statuses.update { it + (id to state) }
     }
 
-        private fun loadSavedForSpec(spec: LedDeviceSpec): SavedLedState {
-        val zoneFallback = prefs.loadZone(zoneForSpec(spec))
-        val loaded = runCatching {
-            val method = prefs.javaClass.getMethod("loadDevice", String::class.java)
-            method.invoke(prefs, spec.id) as? SavedLedState
-        }.getOrNull()
-        return loaded ?: zoneFallback
+    private fun loadSavedForSpec(spec: LedDeviceSpec): SavedLedState {
+        return prefs.loadZone(zoneForSpec(spec))
     }
+
 
         
 
