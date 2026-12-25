@@ -89,7 +89,8 @@ class LedBleManager(
     }
 
     private fun loadSavedForSpec(spec: LedDeviceSpec): SavedLedState {
-        return prefs.load(zoneForSpec(spec))
+        val zoneState = prefs.load(zoneForSpec(spec))
+        return zoneState.copy(isOn = prefs.loadDevicePower(spec.id, zoneState.isOn))
     }
 
 
@@ -97,14 +98,7 @@ class LedBleManager(
 
 
     private fun saveDevicePowerIndividual(spec: LedDeviceSpec, on: Boolean) {
-        val saved = runCatching {
-            val method = prefs.javaClass.getMethod("saveDevicePower", String::class.java, Boolean::class.javaPrimitiveType)
-            method.invoke(prefs, spec.id, on)
-            true
-        }.getOrDefault(false)
-        if (!saved) {
-            prefs.saveZonePower(zoneForSpec(spec), on)
-        }
+        prefs.saveDevicePower(spec.id, on)
     }
 
     private fun saveDeviceColorIndividual(spec: LedDeviceSpec, r: Int, g: Int, b: Int, brightness: Int, isOn: Boolean) {

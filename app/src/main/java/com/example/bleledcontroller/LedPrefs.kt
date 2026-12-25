@@ -70,6 +70,16 @@ class LedPrefs(context: Context) {
             .apply()
     }
 
+    fun saveDevicePower(deviceId: String, isOn: Boolean) {
+        prefs.edit()
+            .putBoolean("device_${deviceId}_on", isOn)
+            .apply()
+    }
+
+    fun loadDevicePower(deviceId: String, defaultValue: Boolean): Boolean {
+        return prefs.getBoolean("device_${deviceId}_on", defaultValue)
+    }
+
     fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int) {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
