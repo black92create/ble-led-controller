@@ -618,6 +618,23 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 ) {
                     Text("一括リセット（白）", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
+                OutlinedButton(
+                    onClick = {
+                        prefs.resetAll()
+                        r = 255; g = 255; b = 255; brightness = 100f
+                        customColors = prefs.loadCustomColors()
+                        for (i in slotBrightness.indices) slotBrightness[i] = 100f
+                        headlightWelcomePattern = 1
+                        interiorWelcomePattern = 1
+                        welcomeDelaySeconds = 0
+                        manager.setZonePower("all", true)
+                        manager.setZoneColor("all", 255, 255, 255, 100)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("全設定リセット", color = Color(0xFFFF8A80), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
         }
 

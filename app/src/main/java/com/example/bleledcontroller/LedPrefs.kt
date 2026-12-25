@@ -130,6 +130,10 @@ class LedPrefs(context: Context) {
             .apply()
     }
 
+    fun resetAll() {
+        prefs.edit().clear().apply()
+    }
+
     fun loadSlotBrightness(slot: Int, defaultValue: Int = 100): Int {
         val idx = slot.coerceIn(0, 4)
         return prefs.getInt("slot_bright_$idx", defaultValue).coerceIn(0, 100)
