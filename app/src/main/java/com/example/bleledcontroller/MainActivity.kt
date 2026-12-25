@@ -115,6 +115,15 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     val activeColor = Color(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
+    fun photoColor(zone: String): Color {
+        if (selectedZone == zone || selectedZone == "all") return activeColor
+        val saved = prefs.loadZone(zone)
+        return Color(saved.r, saved.g, saved.b)
+    }
+    fun photoBrightness(zone: String): Float {
+        return if (selectedZone == zone || selectedZone == "all") brightness
+        else prefs.loadZone(zone).brightness.toFloat()
+    }
     val connectedCount = statuses.values.count { it == ConnState.CONNECTED }
     val totalCount = LedDeviceSpec.TARGETS.size
 
@@ -376,8 +385,12 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 }
                 PhotoGlowOverlay(
                     isInterior = activeTab != 0,
-                    color = activeColor,
-                    brightness = brightness,
+                    angelColor = photoColor("angel_eye"),
+                    eyelineColor = photoColor("eyeline"),
+                    interiorColor = photoColor("interior"),
+                    angelBrightness = photoBrightness("angel_eye"),
+                    eyelineBrightness = photoBrightness("eyeline"),
+                    interiorBrightness = photoBrightness("interior"),
                     modifier = Modifier.fillMaxSize()
                 )
                 Box(
@@ -957,21 +970,26 @@ private fun ColorWheelPicker(
 @Composable
 private fun PhotoGlowOverlay(
     isInterior: Boolean,
-    color: Color,
-    brightness: Float,
+    angelColor: Color,
+    eyelineColor: Color,
+    interiorColor: Color,
+    angelBrightness: Float,
+    eyelineBrightness: Float,
+    interiorBrightness: Float,
     modifier: Modifier = Modifier
 ) {
-    val strength = (brightness / 100f).coerceIn(0f, 1f)
     Canvas(modifier = modifier) {
         fun point(x: Float, y: Float) = Offset(size.width * x, size.height * y)
-        fun glowLine(points: List<Offset>, width: Float) {
+        fun glowLine(points: List<Offset>, width: Float, color: Color, brightness: Float) {
+            val strength = (brightness / 100f).coerceIn(0f, 1f)
             for (i in 0 until points.lastIndex) {
                 drawLine(color.copy(alpha = 0.16f * strength), points[i], points[i + 1], strokeWidth = width * 3.2f)
                 drawLine(color.copy(alpha = 0.38f * strength), points[i], points[i + 1], strokeWidth = width * 1.8f)
                 drawLine(color.copy(alpha = 0.82f * strength), points[i], points[i + 1], strokeWidth = width)
             }
         }
-        fun glowEllipse(center: Offset, radiusX: Float, radiusY: Float) {
+        fun glowEllipse(center: Offset, radiusX: Float, radiusY: Float, color: Color, brightness: Float) {
+            val strength = (brightness / 100f).coerceIn(0f, 1f)
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(color.copy(alpha = 0.52f * strength), Color.Transparent),
@@ -984,16 +1002,17 @@ private fun PhotoGlowOverlay(
         }
 
         if (isInterior) {
-            glowLine(listOf(point(0.10f, 0.37f), point(0.30f, 0.35f), point(0.55f, 0.34f)), 3.2f)
-            glowLine(listOf(point(0.10f, 0.48f), point(0.32f, 0.46f), point(0.56f, 0.45f)), 3.2f)
-            glowLine(listOf(point(0.78f, 0.38f), point(1.0f, 0.37f)), 3.2f)
-            glowLine(listOf(point(0.47f, 0.68f), point(0.62f, 0.66f), point(0.78f, 0.60f)), 3f)
-            glowEllipse(point(0.25f, 0.82f), size.width * 0.18f, size.height * 0.16f)
+            glowLine(listOf(point(0.10f, 0.37f), point(0.30f, 0.35f), point(0.55f, 0.34f)), 3.2f, interiorColor, interiorBrightness)
+            glowLine(listOf(point(0.10f, 0.48f), point(0.32f, 0.46f), point(0.56f, 0.45f)), 3.2f, interiorColor, interiorBrightness)
+            glowLine(listOf(point(0.78f, 0.38f), point(1.0f, 0.37f)), 3.2f, interiorColor, interiorBrightness)
+            glowLine(listOf(point(0.47f, 0.68f), point(0.62f, 0.66f), point(0.78f, 0.60f)), 3f, interiorColor, interiorBrightness)
+            glowEllipse(point(0.25f, 0.82f), size.width * 0.18f, size.height * 0.16f, interiorColor, interiorBrightness)
         } else {
-            glowEllipse(point(0.18f, 0.69f), size.width * 0.13f, size.height * 0.17f)
-            glowEllipse(point(0.82f, 0.69f), size.width * 0.13f, size.height * 0.17f)
-            glowLine(listOf(point(0.10f, 0.70f), point(0.18f, 0.66f), point(0.27f, 0.69f)), 3.4f)
-            glowLine(listOf(point(0.73f, 0.69f), point(0.82f, 0.66f), point(0.90f, 0.70f)), 3.4f)
+            // Angel eyes and eyeline keep their own saved colors.
+            glowEllipse(point(0.18f, 0.69f), size.width * 0.13f, size.height * 0.17f, angelColor, angelBrightness)
+            glowEllipse(point(0.82f, 0.69f), size.width * 0.13f, size.height * 0.17f, angelColor, angelBrightness)
+            glowLine(listOf(point(0.10f, 0.70f), point(0.18f, 0.66f), point(0.27f, 0.69f)), 3.4f, eyelineColor, eyelineBrightness)
+            glowLine(listOf(point(0.73f, 0.69f), point(0.82f, 0.66f), point(0.90f, 0.70f)), 3.4f, eyelineColor, eyelineBrightness)
         }
     }
 }
