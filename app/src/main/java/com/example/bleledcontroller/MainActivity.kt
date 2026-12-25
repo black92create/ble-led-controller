@@ -114,6 +114,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         )
     }
 
+    var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(activeTab) {
         for (i in slotBrightness.indices) slotBrightness[i] = prefs.loadSlotBrightness(i, 100, slotGroup).toFloat()
         selectedSlotIndex = null
@@ -124,7 +125,6 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     var interiorWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("interior")) }
     var welcomeDelaySeconds by remember { mutableIntStateOf(prefs.loadWelcomeDelaySeconds()) }
     var saveTargetSlot by remember { mutableIntStateOf(0) }
-    var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     val activeColor = Color(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
     fun photoColor(zone: String): Color {
