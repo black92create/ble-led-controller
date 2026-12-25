@@ -604,6 +604,20 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         Text("$currentLabel OFF", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                 }
+                OutlinedButton(
+                    onClick = {
+                        r = 255; g = 255; b = 255; brightness = 100f
+                        listOf("angel_eye", "eyeline", "interior", "all").forEach { zone ->
+                            prefs.saveZone(zone, 255, 255, 255, 100)
+                        }
+                        manager.setZonePower("all", true)
+                        manager.setZoneColor("all", 255, 255, 255, 100)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("一括リセット（白）", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
             }
         }
 
