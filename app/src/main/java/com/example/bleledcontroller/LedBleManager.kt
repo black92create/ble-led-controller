@@ -291,7 +291,7 @@ class LedBleManager(
                     val sb = scaleColor(saved.b, saved.brightness)
                     if (saved.isOn && welcomePlayed.add(spec.id)) {
                         // Welcome sequence in the previously saved color.
-                        when (prefs.loadWelcomePattern()) {
+                        when (prefs.loadWelcomePattern(if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior")) {
                             1 -> { // Fade in
                                 listOf(10, 30, 55, 80).forEach { percent ->
                                     writeRaw(spec, spec.colorCommand(
@@ -312,7 +312,11 @@ class LedBleManager(
                                 }
                             }
                             4 -> { // Flow: systems light up in sequence, as if connecting
-                                val order = listOf("ambient_main", "ambient_upper", "star_mat")
+                                val order = if (spec.id == "eyeline" || spec.id == "angel_eye") {
+                                    listOf("angel_eye", "eyeline")
+                                } else {
+                                    listOf("ambient_main", "ambient_upper", "star_mat")
+                                }
                                 val index = order.indexOf(spec.id)
                                 if (index >= 0) {
                                     writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))

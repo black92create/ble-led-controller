@@ -108,7 +108,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     }
 
     var showColorDialog by remember { mutableStateOf(false) }
-    var welcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern()) }
+    var headlightWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("headlight")) }
+    var interiorWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("interior")) }
     var saveTargetSlot by remember { mutableIntStateOf(0) }
     var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -659,7 +660,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "ウェルカム演出（前回の色）",
                     color = TextMuted,
@@ -668,31 +669,42 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     letterSpacing = 1.5.sp,
                     modifier = Modifier.padding(top = 4.dp, start = 2.dp)
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf("なし", "フェード", "点滅", "パルス", "流れる").forEachIndexed { idx, label ->
-                        val selected = welcomePattern == idx
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) AccentGold else CockpitCard)
-                                .border(1.dp, CockpitBorder, RoundedCornerShape(10.dp))
-                                .clickable {
-                                    welcomePattern = idx
-                                    prefs.saveWelcomePattern(idx)
-                                }
-                                .padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center
+                listOf(
+                    Triple("ヘッドライト", headlightWelcomePattern) { idx: Int ->
+                        headlightWelcomePattern = idx
+                        prefs.saveWelcomePattern("headlight", idx)
+                    },
+                    Triple("内装", interiorWelcomePattern) { idx: Int ->
+                        interiorWelcomePattern = idx
+                        prefs.saveWelcomePattern("interior", idx)
+                    }
+                ).forEach { (groupLabel, currentPattern, onSelect) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(groupLabel, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(
-                                label,
-                                color = if (selected) Color.Black else TextMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            listOf("なし", "フェード", "点滅", "パルス", "流れる").forEachIndexed { idx, label ->
+                                val selected = currentPattern == idx
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (selected) AccentGold else CockpitCard)
+                                        .border(1.dp, CockpitBorder, RoundedCornerShape(10.dp))
+                                        .clickable { onSelect(idx) }
+                                        .padding(vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        label,
+                                        color = if (selected) Color.Black else TextMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 }

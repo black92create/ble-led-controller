@@ -80,11 +80,14 @@ class LedPrefs(context: Context) {
         return prefs.getBoolean("device_${deviceId}_on", defaultValue)
     }
 
-    fun saveWelcomePattern(pattern: Int) {
-        prefs.edit().putInt("welcome_pattern", pattern.coerceIn(0, 4)).apply()
+    fun saveWelcomePattern(group: String, pattern: Int) {
+        prefs.edit().putInt("welcome_pattern_$group", pattern.coerceIn(0, 4)).apply()
     }
 
-    fun loadWelcomePattern(): Int = prefs.getInt("welcome_pattern", 1).coerceIn(0, 4)
+    fun loadWelcomePattern(group: String): Int {
+        val fallback = prefs.getInt("welcome_pattern", 1)
+        return prefs.getInt("welcome_pattern_$group", fallback).coerceIn(0, 4)
+    }
 
     fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int) {
         val idx = slot.coerceIn(0, 4)
