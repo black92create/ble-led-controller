@@ -110,6 +110,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     var showColorDialog by remember { mutableStateOf(false) }
     var headlightWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("headlight")) }
     var interiorWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("interior")) }
+    var welcomeDelaySeconds by remember { mutableIntStateOf(prefs.loadWelcomeDelaySeconds()) }
     var saveTargetSlot by remember { mutableIntStateOf(0) }
     var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -704,6 +705,37 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("開始遅延（内装）", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(0, 2, 4).forEach { seconds ->
+                            val selected = welcomeDelaySeconds == seconds
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) AccentGold else CockpitCard)
+                                    .border(1.dp, CockpitBorder, RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        welcomeDelaySeconds = seconds
+                                        prefs.saveWelcomeDelaySeconds(seconds)
+                                    }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "${seconds}秒",
+                                    color = if (selected) Color.Black else TextMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }

@@ -290,6 +290,10 @@ class LedBleManager(
                     val sg = scaleColor(saved.g, saved.brightness)
                     val sb = scaleColor(saved.b, saved.brightness)
                     if (saved.isOn && welcomePlayed.add(spec.id)) {
+                        // Let the interior module's built-in opening finish first.
+                        if (spec.id != "eyeline" && spec.id != "angel_eye") {
+                            delay(prefs.loadWelcomeDelaySeconds() * 1000L)
+                        }
                         // Welcome sequence in the previously saved color.
                         when (prefs.loadWelcomePattern(if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior")) {
                             1 -> { // Fade in

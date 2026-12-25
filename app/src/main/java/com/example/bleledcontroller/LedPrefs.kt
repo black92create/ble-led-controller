@@ -89,6 +89,12 @@ class LedPrefs(context: Context) {
         return prefs.getInt("welcome_pattern_$group", fallback).coerceIn(0, 4)
     }
 
+    fun saveWelcomeDelaySeconds(seconds: Int) {
+        prefs.edit().putInt("welcome_delay_seconds", seconds.coerceIn(0, 4)).apply()
+    }
+
+    fun loadWelcomeDelaySeconds(): Int = prefs.getInt("welcome_delay_seconds", 0).coerceIn(0, 4)
+
     fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int) {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
