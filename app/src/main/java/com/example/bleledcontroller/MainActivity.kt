@@ -231,6 +231,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     ColorWheelPicker(
+                        zoneKey = selectedZone,
                         r = dr, g = dg, b = db,
                         modifier = Modifier.size(210.dp),
                         onColorChanged = { nr, ng, nb -> dr = nr; dg = ng; db = nb },
