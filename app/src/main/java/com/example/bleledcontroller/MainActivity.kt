@@ -489,6 +489,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 }
 
                 ColorWheelPicker(
+                    zoneKey = selectedZone,
                     r = r, g = g, b = b,
                     modifier = Modifier.size(210.dp),
                     onColorChanged = { nr, ng, nb -> r = nr; g = ng; b = nb },
@@ -864,6 +865,7 @@ private fun RgbBadge(label: String, value: Int, badgeColor: Color) {
 
 @Composable
 private fun ColorWheelPicker(
+    zoneKey: String,
     r: Int,
     g: Int,
     b: Int,
@@ -901,20 +903,20 @@ private fun ColorWheelPicker(
         return Triple(AndroidColor.red(cInt), AndroidColor.green(cInt), AndroidColor.blue(cInt))
     }
 
-    var latestColor by remember { mutableStateOf(Triple(r, g, b)) }
+    var latestColor by remember(zoneKey) { mutableStateOf(Triple(r, g, b)) }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                .pointerInput(zoneKey) {
                     detectTapGestures { offset ->
                         val picked = pickColorAt(offset, size.width.toFloat(), size.height.toFloat())
                         latestColor = picked
                         onColorCommit(picked.first, picked.second, picked.third)
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(zoneKey) {
                     detectDragGestures(
                         onDragEnd = {
                             onColorCommit(latestColor.first, latestColor.second, latestColor.third)
@@ -1008,7 +1010,7 @@ private fun MaskGlow(maskAsset: String, color: Color, brightness: Float) {
         bitmap = maskBitmap,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        alpha = 0.55f,
+        alpha = 0.68f,
         colorFilter = ColorFilter.tint(Color.Black),
         modifier = Modifier.fillMaxSize()
     )
@@ -1016,7 +1018,7 @@ private fun MaskGlow(maskAsset: String, color: Color, brightness: Float) {
         bitmap = maskBitmap,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        alpha = 0.92f * strength,
+        alpha = 0.98f * strength,
         colorFilter = ColorFilter.tint(color),
         modifier = Modifier.fillMaxSize()
     )
