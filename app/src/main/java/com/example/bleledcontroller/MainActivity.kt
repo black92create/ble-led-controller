@@ -697,7 +697,15 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     )
                     Column {
                         Text(spec.displayName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${spec.nameKeyword}  •  $st", color = TextMuted, fontSize = 11.sp)
+                        Text(
+                            "${spec.nameKeyword}  •  " + when (st) {
+                                ConnState.CONNECTED -> "接続済み"
+                                ConnState.CONNECTING -> "接続中"
+                                ConnState.DISCONNECTED -> "未接続"
+                            },
+                            color = TextMuted,
+                            fontSize = 11.sp
+                        )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

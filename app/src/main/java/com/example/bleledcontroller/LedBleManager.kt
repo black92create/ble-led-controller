@@ -42,6 +42,7 @@ class LedBleManager(
     private val charMap = ConcurrentHashMap<String, BluetoothGattCharacteristic>()
     private val writeMutexMap = ConcurrentHashMap<String, Mutex>()
     private val seqCounter = AtomicInteger(0)
+    private val welcomePlayed = ConcurrentHashMap.newKeySet<String>()
 
     private val _statuses = MutableStateFlow(
         LedDeviceSpec.TARGETS.associate { it.id to ConnState.DISCONNECTED }
@@ -288,6 +289,14 @@ class LedBleManager(
                     val sr = scaleColor(saved.r, saved.brightness)
                     val sg = scaleColor(saved.g, saved.brightness)
                     val sb = scaleColor(saved.b, saved.brightness)
+                    if (saved.isOn && welcomePlayed.add(spec.id)) {
+                        // App-side welcome sequence. This overrides the built-in
+                        // animation after connection, then restores the saved color.
+                        writeRaw(spec, spec.colorCommand(255, 165, 0, nextSeq()))
+                        delay(450)
+                        writeRaw(spec, spec.colorCommand(0, 210, 255, nextSeq()))
+                        delay(450)
+                    }
                     val restoreCmd = if (saved.isOn) {
                         spec.colorCommand(sr, sg, sb, nextSeq())
                     } else {
