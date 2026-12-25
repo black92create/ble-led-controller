@@ -991,14 +991,14 @@ private fun PhotoGlowOverlay(
         if (isInterior) {
             MaskGlow("masks/mask_interior.txt", interiorColor, interiorBrightness)
         } else {
-            MaskGlow("masks/mask_angel_eye.txt", angelColor, angelBrightness)
+            MaskGlow("masks/mask_angel_eye.txt", angelColor, angelBrightness, suppressAsset = "masks/mask_angel_suppress.txt")
             MaskGlow("masks/mask_eyeline.txt", eyelineColor, eyelineBrightness)
         }
     }
 }
 
 @Composable
-private fun MaskGlow(maskAsset: String, color: Color, brightness: Float) {
+private fun MaskGlow(maskAsset: String, color: Color, brightness: Float, suppressAsset: String? = null) {
     val context = LocalContext.current
     val maskBitmap = remember(maskAsset) {
         val base64 = context.assets.open(maskAsset).bufferedReader().use { it.readText() }
@@ -1006,6 +1006,21 @@ private fun MaskGlow(maskAsset: String, color: Color, brightness: Float) {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
     }
     val strength = (brightness / 100f).coerceIn(0f, 1f)
+    if (suppressAsset != null) {
+        val suppressBitmap = remember(suppressAsset) {
+            val base64 = context.assets.open(suppressAsset).bufferedReader().use { it.readText() }
+            val bytes = Base64.decode(base64, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
+        }
+        Image(
+            bitmap = suppressBitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.62f,
+            colorFilter = ColorFilter.tint(Color.Black),
+            modifier = Modifier.fillMaxSize()
+        )
+    }
     // Suppress the original blue/purple first, then tint the exact LED pixels.
     Image(
         bitmap = maskBitmap,
