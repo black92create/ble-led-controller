@@ -114,6 +114,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     }
 
     var showColorDialog by remember { mutableStateOf(false) }
+    var showResetConfirm by remember { mutableStateOf(false) }
     var headlightWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("headlight")) }
     var interiorWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("interior")) }
     var welcomeDelaySeconds by remember { mutableIntStateOf(prefs.loadWelcomeDelaySeconds()) }
@@ -175,6 +176,31 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         "ブルー" to Triple(40, 120, 255),
         "アイスブルー" to Triple(0, 210, 255)
     )
+
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text("全設定リセット") },
+            text = { Text("色・明るさ・ウェルカム演出・カスタムスロットなど、すべての設定を初期状態に戻します。本当にリセットしますか？") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetConfirm = false
+                    prefs.resetAll()
+                    r = 255; g = 255; b = 255; brightness = 100f
+                    customColors = prefs.loadCustomColors()
+                    for (i in slotBrightness.indices) slotBrightness[i] = 100f
+                    headlightWelcomePattern = 1
+                    interiorWelcomePattern = 1
+                    welcomeDelaySeconds = 0
+                    manager.setZonePower("all", true)
+                    manager.setZoneColor("all", 255, 255, 255, 100)
+                }) { Text("リセットする", color = Color(0xFFFF8A80)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetConfirm = false }) { Text("キャンセル") }
+            }
+        )
+    }
 
     if (showColorDialog) {
         val initSlotBright = slotBrightness.getOrElse(saveTargetSlot) { brightness }
@@ -620,15 +646,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 }
                 OutlinedButton(
                     onClick = {
-                        prefs.resetAll()
-                        r = 255; g = 255; b = 255; brightness = 100f
-                        customColors = prefs.loadCustomColors()
-                        for (i in slotBrightness.indices) slotBrightness[i] = 100f
-                        headlightWelcomePattern = 1
-                        interiorWelcomePattern = 1
-                        welcomeDelaySeconds = 0
-                        manager.setZonePower("all", true)
-                        manager.setZoneColor("all", 255, 255, 255, 100)
+                        showResetConfirm = true
                     },
                     modifier = Modifier.fillMaxWidth().height(42.dp),
                     shape = RoundedCornerShape(12.dp)
