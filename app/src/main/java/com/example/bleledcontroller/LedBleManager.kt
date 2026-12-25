@@ -74,6 +74,7 @@ class LedBleManager(
         return when (zone) {
             "eyeline" -> LedDeviceSpec.TARGETS.filter { it.id == "eyeline" }
             "angel_eye" -> LedDeviceSpec.TARGETS.filter { it.id == "angel_eye" }
+            "headlight" -> LedDeviceSpec.TARGETS.filter { it.id == "eyeline" || it.id == "angel_eye" }
             "interior" -> LedDeviceSpec.TARGETS.filter { it.id != "eyeline" && it.id != "angel_eye" }
             else -> LedDeviceSpec.TARGETS
         }
@@ -289,10 +290,17 @@ class LedBleManager(
                     val sr = scaleColor(saved.r, saved.brightness)
                     val sg = scaleColor(saved.g, saved.brightness)
                     val sb = scaleColor(saved.b, saved.brightness)
-                    if (saved.isOn && welcomePlayed.add(spec.id)) {
-                        // Let the interior module's built-in opening finish first.
+                    if (saved.isOn) {
+                        // Override the built-in white opening with the saved color right away.
+                        writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
                         if (spec.id != "eyeline" && spec.id != "angel_eye") {
-                            delay(prefs.loadWelcomeDelaySeconds() * 1000L)
+                            val waitMs = prefs.loadWelcomeDelaySeconds() * 1000L
+                            var waited = 0L
+                            while (waited < waitMs) {
+                                delay(300)
+                                waited += 300
+                                writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                            }
                         }
                         // Welcome sequence in the previously saved color.
                         when (prefs.loadWelcomePattern(if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior")) {
@@ -371,7 +379,7 @@ class LedBleManager(
 
         val targets = specsForZone(zone)
         if (zone == "all") {
-            listOf("eyeline", "angel_eye", "interior").forEach { z ->
+            listOf("eyeline", "angel_eye", "headlight", "interior").forEach { z ->
                 prefs.saveZoneColor(z, r, g, b)
                 prefs.saveZoneBrightness(z, brightness)
                 prefs.saveZonePower(z, true)
@@ -401,7 +409,7 @@ class LedBleManager(
     fun setZonePower(zone: String, on: Boolean) {
         val targets = specsForZone(zone)
         if (zone == "all") {
-            listOf("eyeline", "angel_eye", "interior").forEach { z ->
+            listOf("eyeline", "angel_eye", "headlight", "interior").forEach { z ->
                 prefs.saveZonePower(z, on)
             }
             targets.forEach { spec ->

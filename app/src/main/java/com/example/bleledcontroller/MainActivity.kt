@@ -123,12 +123,12 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
 
     val activeColor = Color(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
     fun photoColor(zone: String): Color {
-        if (selectedZone == zone || selectedZone == "all") return activeColor
+        if (selectedZone == zone || selectedZone == "all" || (selectedZone == "headlight" && (zone == "angel_eye" || zone == "eyeline"))) return activeColor
         val saved = prefs.loadZone(zone)
         return Color(saved.r, saved.g, saved.b)
     }
     fun photoBrightness(zone: String): Float {
-        return if (selectedZone == zone || selectedZone == "all") brightness
+        return if (selectedZone == zone || selectedZone == "all" || (selectedZone == "headlight" && (zone == "angel_eye" || zone == "eyeline"))) brightness
         else prefs.loadZone(zone).brightness.toFloat()
     }
     val connectedCount = statuses.values.count { it == ConnState.CONNECTED }
@@ -153,6 +153,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     val headlightZones = listOf(
         Triple("angel_eye", "イカリング", "Angel Eyes"),
         Triple("eyeline", "アイライン", "Eyeline LED"),
+        Triple("headlight", "ヘッドライト一括", "Angel Eyes + Eyeline"),
         Triple("all", "一括（全体）", "All Lights")
     )
     val interiorZones = listOf(
@@ -165,7 +166,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         "all" to "一括",
         "eyeline" to "アイライン",
         "angel_eye" to "イカリング",
-        "interior" to "車内照明"
+        "interior" to "車内照明",
+        "headlight" to "ヘッドライト一括"
     )
 
     val presets = listOf(
@@ -519,7 +521,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     zoneKey = selectedZone,
                     r = r, g = g, b = b,
                     modifier = Modifier.size(210.dp),
-                    onColorChanged = { nr, ng, nb -> r = nr; g = ng; b = nb },
+                    onColorChanged = { nr, ng, nb -> r = nr; g = ng; b = nb; manager.setZoneColor(selectedZone, nr, ng, nb, brightness.toInt()) },
                     onColorCommit = { nr, ng, nb ->
                         r = nr; g = ng; b = nb
                         prefs.saveZone(selectedZone, nr, ng, nb, brightness.toInt())
@@ -557,7 +559,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     }
                     Slider(
                         value = brightness,
-                        onValueChange = { brightness = it },
+                        onValueChange = { brightness = it; manager.setZoneColor(selectedZone, r, g, b, it.toInt()) },
                         valueRange = 0f..100f,
                         colors = SliderDefaults.colors(
                             thumbColor = AccentGold,
@@ -633,7 +635,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 OutlinedButton(
                     onClick = {
                         r = 255; g = 255; b = 255; brightness = 100f
-                        listOf("angel_eye", "eyeline", "interior", "all").forEach { zone ->
+                        listOf("angel_eye", "eyeline", "headlight", "interior", "all").forEach { zone ->
                             prefs.saveZone(zone, 255, 255, 255, 100)
                         }
                         manager.setZonePower("all", true)
