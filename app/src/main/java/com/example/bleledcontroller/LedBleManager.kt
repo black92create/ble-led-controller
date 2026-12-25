@@ -290,12 +290,39 @@ class LedBleManager(
                     val sg = scaleColor(saved.g, saved.brightness)
                     val sb = scaleColor(saved.b, saved.brightness)
                     if (saved.isOn && welcomePlayed.add(spec.id)) {
-                        // App-side welcome sequence. This overrides the built-in
-                        // animation after connection, then restores the saved color.
-                        writeRaw(spec, spec.colorCommand(255, 165, 0, nextSeq()))
-                        delay(450)
-                        writeRaw(spec, spec.colorCommand(0, 210, 255, nextSeq()))
-                        delay(450)
+                        // Welcome sequence in the previously saved color.
+                        when (prefs.loadWelcomePattern()) {
+                            1 -> { // Fade in
+                                listOf(10, 30, 55, 80).forEach { percent ->
+                                    writeRaw(spec, spec.colorCommand(
+                                        scaleColor(sr, percent),
+                                        scaleColor(sg, percent),
+                                        scaleColor(sb, percent),
+                                        nextSeq()
+                                    ))
+                                    delay(220)
+                                }
+                            }
+                            2 -> { // Blink twice
+                                repeat(2) {
+                                    writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
+                                    delay(220)
+                                    writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                                    delay(320)
+                                }
+                            }
+                            3 -> { // Pulse
+                                listOf(100, 25, 100, 25, 70).forEach { percent ->
+                                    writeRaw(spec, spec.colorCommand(
+                                        scaleColor(sr, percent),
+                                        scaleColor(sg, percent),
+                                        scaleColor(sb, percent),
+                                        nextSeq()
+                                    ))
+                                    delay(260)
+                                }
+                            }
+                        }
                     }
                     val restoreCmd = if (saved.isOn) {
                         spec.colorCommand(sr, sg, sb, nextSeq())

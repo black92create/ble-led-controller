@@ -108,6 +108,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     }
 
     var showColorDialog by remember { mutableStateOf(false) }
+    var welcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern()) }
     var saveTargetSlot by remember { mutableIntStateOf(0) }
     var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -652,6 +653,47 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             Text("+", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Light)
                         }
                         Text("追加", color = TextMuted, fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "ウェルカム演出（前回の色）",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("なし", "フェードイン", "点滅", "パルス").forEachIndexed { idx, label ->
+                        val selected = welcomePattern == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) AccentGold else CockpitCard)
+                                .border(1.dp, CockpitBorder, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    welcomePattern = idx
+                                    prefs.saveWelcomePattern(idx)
+                                }
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                color = if (selected) Color.Black else TextMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
