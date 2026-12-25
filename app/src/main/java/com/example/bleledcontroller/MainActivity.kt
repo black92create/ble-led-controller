@@ -3,7 +3,9 @@ package com.example.bleledcontroller
 import android.Manifest
 import android.graphics.Color as AndroidColor
 import android.os.Build
+import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -29,7 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -978,41 +983,38 @@ private fun PhotoGlowOverlay(
     interiorBrightness: Float,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier) {
-        fun point(x: Float, y: Float) = Offset(size.width * x, size.height * y)
-        fun glowLine(points: List<Offset>, width: Float, color: Color, brightness: Float) {
-            val strength = (brightness / 100f).coerceIn(0f, 1f)
-            for (i in 0 until points.lastIndex) {
-                drawLine(color.copy(alpha = 0.16f * strength), points[i], points[i + 1], strokeWidth = width * 3.2f)
-                drawLine(color.copy(alpha = 0.38f * strength), points[i], points[i + 1], strokeWidth = width * 1.8f)
-                drawLine(color.copy(alpha = 0.62f * strength), points[i], points[i + 1], strokeWidth = width)
-            }
-        }
-        fun glowEllipse(center: Offset, radiusX: Float, radiusY: Float, color: Color, brightness: Float) {
-            val strength = (brightness / 100f).coerceIn(0f, 1f)
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = 0.48f * strength), Color.Transparent),
-                    center = center,
-                    radius = radiusX
-                ),
-                topLeft = Offset(center.x - radiusX, center.y - radiusY),
-                size = androidx.compose.ui.geometry.Size(radiusX * 2f, radiusY * 2f)
-            )
-        }
-
+    Box(modifier = modifier) {
         if (isInterior) {
-            glowLine(listOf(point(0.17f, 0.255f), point(0.34f, 0.245f), point(0.53f, 0.235f)), 3f, interiorColor, interiorBrightness)
-            glowLine(listOf(point(0.17f, 0.375f), point(0.34f, 0.365f), point(0.54f, 0.355f)), 3f, interiorColor, interiorBrightness)
-            glowLine(listOf(point(0.81f, 0.255f), point(1.0f, 0.25f)), 3f, interiorColor, interiorBrightness)
-            glowLine(listOf(point(0.52f, 0.605f), point(0.64f, 0.59f), point(0.78f, 0.545f)), 2.8f, interiorColor, interiorBrightness)
-            glowEllipse(point(0.25f, 0.78f), size.width * 0.12f, size.height * 0.10f, interiorColor, interiorBrightness)
+            MaskGlow(MASK_INTERIOR, interiorColor, interiorBrightness)
         } else {
-            // Angel eyes and eyeline keep their own saved colors.
-            glowEllipse(point(0.20f, 0.545f), size.width * 0.10f, size.height * 0.12f, angelColor, angelBrightness)
-            glowEllipse(point(0.80f, 0.545f), size.width * 0.10f, size.height * 0.12f, angelColor, angelBrightness)
-            glowLine(listOf(point(0.14f, 0.585f), point(0.20f, 0.565f), point(0.29f, 0.58f)), 3.2f, eyelineColor, eyelineBrightness)
-            glowLine(listOf(point(0.71f, 0.58f), point(0.80f, 0.565f), point(0.86f, 0.585f)), 3.2f, eyelineColor, eyelineBrightness)
+            MaskGlow(MASK_ANGEL_EYE, angelColor, angelBrightness)
+            MaskGlow(MASK_EYELINE, eyelineColor, eyelineBrightness)
         }
     }
+}
+
+@Composable
+private fun MaskGlow(maskBase64: String, color: Color, brightness: Float) {
+    val maskBitmap = remember(maskBase64) {
+        val bytes = Base64.decode(maskBase64, Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
+    }
+    val strength = (brightness / 100f).coerceIn(0f, 1f)
+    // Suppress the original blue/purple first, then tint the exact LED pixels.
+    Image(
+        bitmap = maskBitmap,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alpha = 0.55f,
+        colorFilter = ColorFilter.tint(Color.Black),
+        modifier = Modifier.fillMaxSize()
+    )
+    Image(
+        bitmap = maskBitmap,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alpha = 0.92f * strength,
+        colorFilter = ColorFilter.tint(color),
+        modifier = Modifier.fillMaxSize()
+    )
 }
