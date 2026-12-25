@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -985,18 +986,20 @@ private fun PhotoGlowOverlay(
 ) {
     Box(modifier = modifier) {
         if (isInterior) {
-            MaskGlow(MASK_INTERIOR, interiorColor, interiorBrightness)
+            MaskGlow("masks/mask_interior.txt", interiorColor, interiorBrightness)
         } else {
-            MaskGlow(MASK_ANGEL_EYE, angelColor, angelBrightness)
-            MaskGlow(MASK_EYELINE, eyelineColor, eyelineBrightness)
+            MaskGlow("masks/mask_angel_eye.txt", angelColor, angelBrightness)
+            MaskGlow("masks/mask_eyeline.txt", eyelineColor, eyelineBrightness)
         }
     }
 }
 
 @Composable
-private fun MaskGlow(maskBase64: String, color: Color, brightness: Float) {
-    val maskBitmap = remember(maskBase64) {
-        val bytes = Base64.decode(maskBase64, Base64.DEFAULT)
+private fun MaskGlow(maskAsset: String, color: Color, brightness: Float) {
+    val context = LocalContext.current
+    val maskBitmap = remember(maskAsset) {
+        val base64 = context.assets.open(maskAsset).bufferedReader().use { it.readText() }
+        val bytes = Base64.decode(base64, Base64.DEFAULT)
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
     }
     val strength = (brightness / 100f).coerceIn(0f, 1f)
