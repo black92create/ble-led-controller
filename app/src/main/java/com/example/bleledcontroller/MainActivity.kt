@@ -985,14 +985,14 @@ private fun PhotoGlowOverlay(
             for (i in 0 until points.lastIndex) {
                 drawLine(color.copy(alpha = 0.16f * strength), points[i], points[i + 1], strokeWidth = width * 3.2f)
                 drawLine(color.copy(alpha = 0.38f * strength), points[i], points[i + 1], strokeWidth = width * 1.8f)
-                drawLine(color.copy(alpha = 0.82f * strength), points[i], points[i + 1], strokeWidth = width)
+                drawLine(color.copy(alpha = 0.62f * strength), points[i], points[i + 1], strokeWidth = width)
             }
         }
         fun glowEllipse(center: Offset, radiusX: Float, radiusY: Float, color: Color, brightness: Float) {
             val strength = (brightness / 100f).coerceIn(0f, 1f)
             drawOval(
                 brush = Brush.radialGradient(
-                    colors = listOf(color.copy(alpha = 0.52f * strength), Color.Transparent),
+                    colors = listOf(color.copy(alpha = 0.36f * strength), Color.Transparent),
                     center = center,
                     radius = radiusX
                 ),
@@ -1002,17 +1002,17 @@ private fun PhotoGlowOverlay(
         }
 
         if (isInterior) {
-            glowLine(listOf(point(0.10f, 0.37f), point(0.30f, 0.35f), point(0.55f, 0.34f)), 3.2f, interiorColor, interiorBrightness)
-            glowLine(listOf(point(0.10f, 0.48f), point(0.32f, 0.46f), point(0.56f, 0.45f)), 3.2f, interiorColor, interiorBrightness)
-            glowLine(listOf(point(0.78f, 0.38f), point(1.0f, 0.37f)), 3.2f, interiorColor, interiorBrightness)
-            glowLine(listOf(point(0.47f, 0.68f), point(0.62f, 0.66f), point(0.78f, 0.60f)), 3f, interiorColor, interiorBrightness)
-            glowEllipse(point(0.25f, 0.82f), size.width * 0.18f, size.height * 0.16f, interiorColor, interiorBrightness)
+            glowLine(listOf(point(0.13f, 0.315f), point(0.32f, 0.30f), point(0.55f, 0.29f)), 2.4f, interiorColor, interiorBrightness)
+            glowLine(listOf(point(0.13f, 0.415f), point(0.33f, 0.40f), point(0.56f, 0.39f)), 2.4f, interiorColor, interiorBrightness)
+            glowLine(listOf(point(0.80f, 0.315f), point(1.0f, 0.31f)), 2.4f, interiorColor, interiorBrightness)
+            glowLine(listOf(point(0.47f, 0.645f), point(0.62f, 0.625f), point(0.78f, 0.575f)), 2.2f, interiorColor, interiorBrightness)
+            glowEllipse(point(0.25f, 0.82f), size.width * 0.13f, size.height * 0.11f, interiorColor, interiorBrightness)
         } else {
             // Angel eyes and eyeline keep their own saved colors.
-            glowEllipse(point(0.18f, 0.69f), size.width * 0.13f, size.height * 0.17f, angelColor, angelBrightness)
-            glowEllipse(point(0.82f, 0.69f), size.width * 0.13f, size.height * 0.17f, angelColor, angelBrightness)
-            glowLine(listOf(point(0.10f, 0.70f), point(0.18f, 0.66f), point(0.27f, 0.69f)), 3.4f, eyelineColor, eyelineBrightness)
-            glowLine(listOf(point(0.73f, 0.69f), point(0.82f, 0.66f), point(0.90f, 0.70f)), 3.4f, eyelineColor, eyelineBrightness)
+            glowEllipse(point(0.20f, 0.645f), size.width * 0.10f, size.height * 0.13f, angelColor, angelBrightness)
+            glowEllipse(point(0.80f, 0.645f), size.width * 0.10f, size.height * 0.13f, angelColor, angelBrightness)
+            glowLine(listOf(point(0.13f, 0.675f), point(0.20f, 0.655f), point(0.29f, 0.67f)), 2.6f, eyelineColor, eyelineBrightness)
+            glowLine(listOf(point(0.71f, 0.67f), point(0.80f, 0.655f), point(0.87f, 0.675f)), 2.6f, eyelineColor, eyelineBrightness)
         }
     }
 }
