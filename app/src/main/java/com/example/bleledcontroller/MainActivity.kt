@@ -374,6 +374,12 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+                PhotoGlowOverlay(
+                    isInterior = activeTab != 0,
+                    color = activeColor,
+                    brightness = brightness,
+                    modifier = Modifier.fillMaxSize()
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -943,6 +949,51 @@ private fun ColorWheelPicker(
                 end = Offset(px, py + 16f),
                 strokeWidth = 2.5f
             )
+        }
+    }
+}
+
+
+@Composable
+private fun PhotoGlowOverlay(
+    isInterior: Boolean,
+    color: Color,
+    brightness: Float,
+    modifier: Modifier = Modifier
+) {
+    val strength = (brightness / 100f).coerceIn(0f, 1f)
+    Canvas(modifier = modifier) {
+        fun point(x: Float, y: Float) = Offset(size.width * x, size.height * y)
+        fun glowLine(points: List<Offset>, width: Float) {
+            for (i in 0 until points.lastIndex) {
+                drawLine(color.copy(alpha = 0.16f * strength), points[i], points[i + 1], strokeWidth = width * 3.2f)
+                drawLine(color.copy(alpha = 0.38f * strength), points[i], points[i + 1], strokeWidth = width * 1.8f)
+                drawLine(color.copy(alpha = 0.82f * strength), points[i], points[i + 1], strokeWidth = width)
+            }
+        }
+        fun glowEllipse(center: Offset, radiusX: Float, radiusY: Float) {
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = 0.52f * strength), Color.Transparent),
+                    center = center,
+                    radius = radiusX
+                ),
+                topLeft = Offset(center.x - radiusX, center.y - radiusY),
+                size = androidx.compose.ui.geometry.Size(radiusX * 2f, radiusY * 2f)
+            )
+        }
+
+        if (isInterior) {
+            glowLine(listOf(point(0.10f, 0.37f), point(0.30f, 0.35f), point(0.55f, 0.34f)), 3.2f)
+            glowLine(listOf(point(0.10f, 0.48f), point(0.32f, 0.46f), point(0.56f, 0.45f)), 3.2f)
+            glowLine(listOf(point(0.78f, 0.38f), point(1.0f, 0.37f)), 3.2f)
+            glowLine(listOf(point(0.47f, 0.68f), point(0.62f, 0.66f), point(0.78f, 0.60f)), 3f)
+            glowEllipse(point(0.25f, 0.82f), size.width * 0.18f, size.height * 0.16f)
+        } else {
+            glowEllipse(point(0.18f, 0.69f), size.width * 0.13f, size.height * 0.17f)
+            glowEllipse(point(0.82f, 0.69f), size.width * 0.13f, size.height * 0.17f)
+            glowLine(listOf(point(0.10f, 0.70f), point(0.18f, 0.66f), point(0.27f, 0.69f)), 3.4f)
+            glowLine(listOf(point(0.73f, 0.69f), point(0.82f, 0.66f), point(0.90f, 0.70f)), 3.4f)
         }
     }
 }
