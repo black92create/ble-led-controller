@@ -102,7 +102,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     var b by remember(selectedZone) { mutableIntStateOf(zoneSaved.b) }
     var brightness by remember(selectedZone) { mutableFloatStateOf(zoneSaved.brightness.toFloat()) }
 
-    var customColors by remember { mutableStateOf(prefs.loadCustomColors()) }
+    val slotGroup = if (activeTab == 0) "headlight" else "interior"
+    var customColors by remember(activeTab) { mutableStateOf(prefs.loadCustomColors(slotGroup)) }
     val slotBrightness = remember {
         mutableStateListOf(
             prefs.loadSlotBrightness(0, zoneSaved.brightness).toFloat(),
@@ -113,6 +114,10 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         )
     }
 
+    LaunchedEffect(activeTab) {
+        for (i in slotBrightness.indices) slotBrightness[i] = prefs.loadSlotBrightness(i, 100, slotGroup).toFloat()
+        selectedSlotIndex = null
+    }
     var showColorDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var headlightWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("headlight")) }
@@ -189,7 +194,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     showResetConfirm = false
                     prefs.resetAll()
                     r = 255; g = 255; b = 255; brightness = 100f
-                    customColors = prefs.loadCustomColors()
+                    customColors = prefs.loadCustomColors(slotGroup)
                     for (i in slotBrightness.indices) slotBrightness[i] = 100f
                     headlightWelcomePattern = 1
                     interiorWelcomePattern = 1
@@ -296,10 +301,10 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             slotBrightness[saveTargetSlot] = dBright
                         }
                         selectedSlotIndex = saveTargetSlot
-                        prefs.saveCustomColor(saveTargetSlot, dr, dg, db)
-                        prefs.saveSlotBrightness(saveTargetSlot, dBright.toInt())
+                        prefs.saveCustomColor(saveTargetSlot, dr, dg, db, slotGroup)
+                        prefs.saveSlotBrightness(saveTargetSlot, dBright.toInt(), slotGroup)
                         prefs.saveZone(selectedZone, dr, dg, db, dBright.toInt())
-                        customColors = prefs.loadCustomColors()
+                        customColors = prefs.loadCustomColors(slotGroup)
                         manager.setZoneColor(selectedZone, dr, dg, db, dBright.toInt())
                         showColorDialog = false
                     },
@@ -570,7 +575,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             selectedSlotIndex?.let { idx ->
                                 if (idx in slotBrightness.indices) {
                                     slotBrightness[idx] = brightness
-                                    prefs.saveSlotBrightness(idx, brightness.toInt())
+                                    prefs.saveSlotBrightness(idx, brightness.toInt(), slotGroup)
                                 }
                             }
                             prefs.saveZone(selectedZone, r, g, b, brightness.toInt())
@@ -672,7 +677,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("CUSTOM SLOTS", color = TextMuted, fontSize = 11.sp, letterSpacing = 1.2.sp)
+                    Text(if (activeTab == 0) "CUSTOM SLOTS（ヘッドライト）" else "CUSTOM SLOTS（内装）", color = TextMuted, fontSize = 11.sp, letterSpacing = 1.2.sp)
                     Text("タップで色+明るさ適用 / 長押し・＋で保存", color = TextMuted, fontSize = 10.sp)
                 }
                 Row(

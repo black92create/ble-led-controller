@@ -95,16 +95,16 @@ class LedPrefs(context: Context) {
 
     fun loadWelcomeDelaySeconds(): Int = prefs.getInt("welcome_delay_seconds", 0).coerceIn(0, 4)
 
-    fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int) {
+    fun saveCustomColor(slot: Int, r: Int, g: Int, b: Int, group: String = "headlight") {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
-            .putInt("custom_${idx}_r", r.coerceIn(0, 255))
-            .putInt("custom_${idx}_g", g.coerceIn(0, 255))
-            .putInt("custom_${idx}_b", b.coerceIn(0, 255))
+            .putInt("custom_${group}_${idx}_r", r.coerceIn(0, 255))
+            .putInt("custom_${group}_${idx}_g", g.coerceIn(0, 255))
+            .putInt("custom_${group}_${idx}_b", b.coerceIn(0, 255))
             .apply()
     }
 
-    fun loadCustomColors(): List<ZoneColorState> {
+    fun loadCustomColors(group: String = "headlight"): List<ZoneColorState> {
         val defaults = listOf(
             ZoneColorState(255, 255, 255, 100),
             ZoneColorState(255, 165, 0, 100),
@@ -115,18 +115,18 @@ class LedPrefs(context: Context) {
         return (0 until 5).map { idx ->
             val def = defaults[idx]
             ZoneColorState(
-                r = prefs.getInt("custom_${idx}_r", def.r).coerceIn(0, 255),
-                g = prefs.getInt("custom_${idx}_g", def.g).coerceIn(0, 255),
-                b = prefs.getInt("custom_${idx}_b", def.b).coerceIn(0, 255),
-                brightness = loadSlotBrightness(idx, def.brightness)
+                r = prefs.getInt("custom_${group}_${idx}_r", prefs.getInt("custom_${idx}_r", def.r)).coerceIn(0, 255),
+                g = prefs.getInt("custom_${group}_${idx}_g", prefs.getInt("custom_${idx}_g", def.g)).coerceIn(0, 255),
+                b = prefs.getInt("custom_${group}_${idx}_b", prefs.getInt("custom_${idx}_b", def.b)).coerceIn(0, 255),
+                brightness = loadSlotBrightness(idx, def.brightness, group)
             )
         }
     }
 
-    fun saveSlotBrightness(slot: Int, brightness: Int) {
+    fun saveSlotBrightness(slot: Int, brightness: Int, group: String = "headlight") {
         val idx = slot.coerceIn(0, 4)
         prefs.edit()
-            .putInt("slot_bright_$idx", brightness.coerceIn(0, 100))
+            .putInt("slot_bright_${group}_$idx", brightness.coerceIn(0, 100))
             .apply()
     }
 
@@ -134,8 +134,8 @@ class LedPrefs(context: Context) {
         prefs.edit().clear().apply()
     }
 
-    fun loadSlotBrightness(slot: Int, defaultValue: Int = 100): Int {
+    fun loadSlotBrightness(slot: Int, defaultValue: Int = 100, group: String = "headlight"): Int {
         val idx = slot.coerceIn(0, 4)
-        return prefs.getInt("slot_bright_$idx", defaultValue).coerceIn(0, 100)
+        return prefs.getInt("slot_bright_${group}_$idx", prefs.getInt("slot_bright_$idx", defaultValue)).coerceIn(0, 100)
     }
 }
