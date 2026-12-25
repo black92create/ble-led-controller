@@ -372,6 +372,49 @@ class LedBleManager(
         }
     }
 
+
+    fun playWelcomeNow() {
+        LedDeviceSpec.TARGETS.forEach { spec ->
+            if (_statuses.value[spec.id] != ConnState.CONNECTED) return@forEach
+            scope.launch {
+                val saved = loadSavedForSpec(spec)
+                if (!saved.isOn) return@launch
+                val sr = scaleColor(saved.r, saved.brightness)
+                val sg = scaleColor(saved.g, saved.brightness)
+                val sb = scaleColor(saved.b, saved.brightness)
+                val group = if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior"
+                when (prefs.loadWelcomePattern(group)) {
+                    1 -> listOf(5, 20, 40, 65, 85, 100).forEach { percent ->
+                        writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
+                        delay(200)
+                    }
+                    2 -> repeat(2) {
+                        writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq())); delay(220)
+                        writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq())); delay(320)
+                    }
+                    3 -> listOf(100, 25, 100, 25, 70, 100).forEach { percent ->
+                        writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
+                        delay(260)
+                    }
+                    4 -> {
+                        val order = if (group == "headlight") listOf("angel_eye", "eyeline") else listOf("ambient_main", "ambient_upper", "star_mat")
+                        val index = order.indexOf(spec.id)
+                        if (index >= 0) {
+                            writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
+                            delay(index * 380L)
+                            listOf(15, 45, 75, 100).forEach { percent ->
+                                writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
+                                delay(180)
+                            }
+                        }
+                    }
+                    else -> writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                }
+                writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+            }
+        }
+    }
+
     fun setZoneColor(zone: String, r: Int, g: Int, b: Int, brightness: Int) {
         val sr = scaleColor(r, brightness)
         val sg = scaleColor(g, brightness)

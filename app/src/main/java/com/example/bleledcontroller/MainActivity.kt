@@ -753,6 +753,13 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     letterSpacing = 1.5.sp,
                     modifier = Modifier.padding(top = 4.dp, start = 2.dp)
                 )
+                OutlinedButton(
+                    onClick = { manager.playWelcomeNow() },
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("ウェルカム演出を今すぐ再生", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
                 listOf(
                     Triple("ヘッドライト", headlightWelcomePattern) { idx: Int ->
                         headlightWelcomePattern = idx
