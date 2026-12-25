@@ -1016,7 +1016,7 @@ private fun MaskGlow(maskAsset: String, color: Color, brightness: Float, suppres
             bitmap = suppressBitmap,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            alpha = 0.62f,
+            alpha = 0.85f,
             colorFilter = ColorFilter.tint(Color.Black),
             modifier = Modifier.fillMaxSize()
         )
