@@ -312,11 +312,14 @@ class LedBleManager(
                                 }
                             }
                             4 -> { // Flow: systems light up in sequence, as if connecting
-                                val order = listOf("angel_eye", "eyeline", "ambient_main", "ambient_upper", "star_mat")
-                                val index = order.indexOf(spec.id).coerceAtLeast(0)
-                                writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
-                                delay(index * 380L)
-                                listOf(15, 45, 75, 100).forEach { percent ->
+                                val order = listOf("ambient_main", "ambient_upper", "star_mat")
+                                val index = order.indexOf(spec.id)
+                                if (index >= 0) {
+                                    writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
+                                    delay(index * 380L)
+                                }
+                                val steps = if (index >= 0) listOf(15, 45, 75, 100) else emptyList()
+                                steps.forEach { percent ->
                                     writeRaw(spec, spec.colorCommand(
                                         scaleColor(sr, percent),
                                         scaleColor(sg, percent),
