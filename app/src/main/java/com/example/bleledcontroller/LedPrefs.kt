@@ -81,12 +81,12 @@ class LedPrefs(context: Context) {
     }
 
     fun saveWelcomePattern(group: String, pattern: Int) {
-        prefs.edit().putInt("welcome_pattern_$group", pattern.coerceIn(0, 4)).apply()
+        prefs.edit().putInt("welcome_pattern_$group", pattern.coerceIn(0, 5)).apply()
     }
 
     fun loadWelcomePattern(group: String): Int {
         val fallback = prefs.getInt("welcome_pattern", 1)
-        return prefs.getInt("welcome_pattern_$group", fallback).coerceIn(0, 4)
+        return prefs.getInt("welcome_pattern_$group", fallback).coerceIn(0, 5)
     }
 
     fun saveWelcomeDelaySeconds(seconds: Int) {

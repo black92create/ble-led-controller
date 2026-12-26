@@ -327,6 +327,17 @@ class LedBleManager(
                                     delay(280)
                                 }
                             }
+                            5 -> { // Theater fade: rise to 30%, hold, then rise to full
+                                (1..10).map { i -> (30.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(30) + (1..14).map { i -> (30.0 + 70.0 * (1 - kotlin.math.cos(Math.PI * i / 14)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
+                                    writeRaw(spec, spec.colorCommand(
+                                        scaleColor(sr, percent),
+                                        scaleColor(sg, percent),
+                                        scaleColor(sb, percent),
+                                        nextSeq()
+                                    ))
+                                    delay(if (percent == 30) 700 else 90)
+                                }
+                            }
                             4 -> { // Flow: systems light up in sequence, as if connecting
                                 if (spec.id == "ambient_upper") {
                                     // Real flowing mode captured from the vendor app: <3001>.
@@ -439,6 +450,12 @@ class LedBleManager(
                     3 -> (0..40).map { i -> (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
                         writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
                         delay(70)
+                    }
+                    5 -> {
+                        (1..10).map { i -> (30.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(30) + (1..14).map { i -> (30.0 + 70.0 * (1 - kotlin.math.cos(Math.PI * i / 14)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
+                            writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
+                            delay(if (percent == 30) 700 else 90)
+                        }
                     }
                     4 -> {
                         if (spec.id == "ambient_upper") {
