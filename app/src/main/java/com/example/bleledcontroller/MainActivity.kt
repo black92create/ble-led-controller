@@ -121,6 +121,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     }
     var showColorDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+            var showChannels by remember { mutableStateOf(false) }
     var headlightWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("headlight")) }
     var interiorWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("interior")) }
     var welcomeDelaySeconds by remember { mutableIntStateOf(prefs.loadWelcomeDelaySeconds()) }
@@ -353,7 +354,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         .clip(RoundedCornerShape(50))
                         .background(CockpitCard)
                         .border(1.dp, CockpitBorder, RoundedCornerShape(50))
-                        .clickable { manager.startAutoConnect() }
+                        .clickable { showChannels = true }
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -365,7 +366,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             .background(if (connectedCount > 0) Color(0xFF2EE67D) else Color(0xFF6B7280))
                     )
                     Text(
-                        text = "$connectedCount/$totalCount 接続・再探索",
+                        text = "$connectedCount/$totalCount 接続状況",
                         color = TextPrimary,
                         fontSize = 11.sp
                     )
@@ -836,82 +837,105 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-        item {
-            Text(
-                text = "DEVICE CHANNELS",
-                color = TextMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.5.sp,
-                modifier = Modifier.padding(top = 4.dp, start = 2.dp)
-            )
-        }
-
-        items(LedDeviceSpec.TARGETS) { spec ->
-            val st = statuses[spec.id] ?: ConnState.DISCONNECTED
-            val dotColor = when (st) {
-                ConnState.CONNECTED -> Color(0xFF2EE67D)
-                ConnState.CONNECTING -> Color(0xFFFFC107)
-                ConnState.DISCONNECTED -> Color(0xFF4B5563)
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(CockpitCard)
-                    .border(1.dp, CockpitBorder, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+    }        if (showChannels) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { showChannels = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(CockpitCard)
+                        .border(1.dp, CockpitBorder, RoundedCornerShape(20.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(dotColor)
-                    )
-                    Column {
-                        Text(spec.displayName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "${spec.nameKeyword}  •  " + when (st) {
-                                ConnState.CONNECTED -> "接続済み"
-                                ConnState.CONNECTING -> "接続中"
-                                ConnState.DISCONNECTED -> "未接続"
-                            },
-                            color = TextMuted,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(CockpitCardAlt)
-                            .border(1.dp, CockpitBorder, RoundedCornerShape(8.dp))
-                            .clickable { manager.setSinglePower(spec, true) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("ON", color = Color(0xFF2EE67D), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("DEVICE CHANNELS", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(CockpitCardAlt)
+                                    .border(1.dp, CockpitBorder, RoundedCornerShape(8.dp))
+                                    .clickable { manager.startAutoConnect() }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) { Text("再探索", color = AccentGold, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(CockpitCardAlt)
+                                    .border(1.dp, CockpitBorder, RoundedCornerShape(8.dp))
+                                    .clickable { showChannels = false }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) { Text("閉じる", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                        }
                     }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(CockpitCardAlt)
-                            .border(1.dp, CockpitBorder, RoundedCornerShape(8.dp))
-                            .clickable { manager.setSinglePower(spec, false) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text("OFF", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    LedDeviceSpec.TARGETS.forEach { spec ->
+                        val st = statuses[spec.id] ?: ConnState.DISCONNECTED
+                        val dotColor = when (st) {
+                            ConnState.CONNECTED -> Color(0xFF2EE67D)
+                            ConnState.CONNECTING -> Color(0xFFFFC107)
+                            ConnState.DISCONNECTED -> Color(0xFF4B5563)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(CockpitCardAlt)
+                                .border(1.dp, CockpitBorder, RoundedCornerShape(16.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(dotColor)
+                                )
+                                Column {
+                                    Text(spec.displayName, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${spec.nameKeyword}  •  " + when (st) {
+                                            ConnState.CONNECTED -> "接続済み"
+                                            ConnState.CONNECTING -> "接続中"
+                                            ConnState.DISCONNECTED -> "未接続"
+                                        },
+                                        color = TextMuted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(CockpitCard)
+                                        .border(1.dp, CockpitBorder, RoundedCornerShape(8.dp))
+                                        .clickable { manager.setSinglePower(spec, true) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("ON", color = Color(0xFF2EE67D), fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(CockpitCard)
+                                        .border(1.dp, CockpitBorder, RoundedCornerShape(8.dp))
+                                        .clickable { manager.setSinglePower(spec, false) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("OFF", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            }
+                        }
                     }
                 }
             }
         }
-    }
 }
 
 @Composable
