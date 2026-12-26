@@ -105,6 +105,30 @@ data class LedDeviceSpec(
         }
     }
 
+    // Dedicated brightness commands captured from each vendor app (HCI, 2026-12-26).
+    // Vendor apps keep color and brightness independent; scaling RGB alone stays dim.
+    fun brightnessCommand(brightness: Int, seq: Int = 0): ByteArray {
+        val br = brightness.coerceIn(0, 100)
+        return when (protocol) {
+            LedProtocol.LED_DMX_CAR -> byteArrayOf(
+                0x7B, 0xFF.toByte(), 0x01, 0x20, br.toByte(), 0x00, 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()
+            )
+            LedProtocol.ATW_PDL -> {
+                val level = (br * 9 + 50) / 100
+                String.format("<02%04d>", level).toByteArray(Charsets.US_ASCII)
+            }
+            LedProtocol.COLOURFUL_DMX -> {
+                val s = (seq and 0xFF)
+                val base = intArrayOf(0x11, 0xEE, s, 0x00, 0x0A, 0x03, 0x01, br, 0x00)
+                val chk = base.sum() and 0xFF
+                ByteArray(base.size + 1) { i -> if (i < base.size) base[i].toByte() else chk.toByte() }
+            }
+            LedProtocol.ELK_BLEDDM -> byteArrayOf(
+                0x7E, 0x04, 0x01, br.toByte(), 0x01, 0xFF.toByte(), 0xFF.toByte(), 0x00, 0xEF.toByte()
+            )
+        }
+    }
+
     fun powerCommand(on: Boolean, lastR: Int, lastG: Int, lastB: Int, seq: Int = 0): ByteArray {
         return when (protocol) {
             LedProtocol.ATW_PDL -> (if (on) "<0701>" else "<0700>").toByteArray(Charsets.US_ASCII)

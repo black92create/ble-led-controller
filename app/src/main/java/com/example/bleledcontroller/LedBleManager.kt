@@ -328,7 +328,9 @@ class LedBleManager(
                                 if (spec.id == "ambient_upper") {
                                     // Real flowing mode captured from the vendor app: <3001>.
                                     // Let it run, then the restore below returns to saved color.
-                                    writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
+                                    writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                                    writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                            writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
                                     delay(6500)
                                 }
                                 if (spec.id == "ambient_main") {
@@ -411,6 +413,7 @@ class LedBleManager(
                     }
                     4 -> {
                         if (spec.id == "ambient_upper") {
+                            writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
                             writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
                             delay(6500)
                         }
@@ -469,7 +472,11 @@ class LedBleManager(
         scope.launch {
             val seq = nextSeq()
             targets.forEach { spec ->
-                writeRaw(spec, spec.colorCommand(sr, sg, sb, seq))
+                // Full-strength color plus the vendor brightness channel, so MAX
+                // in this app matches MAX in the vendor apps.
+                writeRaw(spec, spec.colorCommand(r, g, b, seq))
+                delay(30)
+                writeRaw(spec, spec.brightnessCommand(brightness, nextSeq()))
                 delay(if (isStarlightSpec(spec)) 120 else 40)
             }
         }
