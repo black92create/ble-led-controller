@@ -294,6 +294,7 @@ class LedBleManager(
                     if (saved.isOn) {
                         // Override the built-in white opening with the saved color right away.
                         writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                        writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                         if (spec.id != "eyeline" && spec.id != "angel_eye") {
                             val waitMs = prefs.loadWelcomeDelaySeconds() * 1000L
                             var waited = 0L
@@ -329,7 +330,9 @@ class LedBleManager(
                                     // Real flowing mode captured from the vendor app: <3001>.
                                     // Let it run, then the restore below returns to saved color.
                                     writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
-                                    writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                                    writeRaw(spec, "<0400>".toByteArray(Charsets.US_ASCII))
+                            writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                            delay(400)
                             writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
                                     delay(6500)
                                 }
@@ -413,7 +416,9 @@ class LedBleManager(
                     }
                     4 -> {
                         if (spec.id == "ambient_upper") {
+                            writeRaw(spec, "<0400>".toByteArray(Charsets.US_ASCII))
                             writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                            delay(400)
                             writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
                             delay(6500)
                         }
