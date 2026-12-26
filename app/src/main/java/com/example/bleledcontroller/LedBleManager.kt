@@ -328,14 +328,14 @@ class LedBleManager(
                                 }
                             }
                             5 -> { // Theater fade: rise to 30%, hold, then rise to full
-                                (1..10).map { i -> (30.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(30) + (1..14).map { i -> (30.0 + 70.0 * (1 - kotlin.math.cos(Math.PI * i / 14)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
+                                (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(5) + (1..16).map { i -> (5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
                                     writeRaw(spec, spec.colorCommand(
                                         scaleColor(sr, percent),
                                         scaleColor(sg, percent),
                                         scaleColor(sb, percent),
                                         nextSeq()
                                     ))
-                                    delay(if (percent == 30) 700 else 90)
+                                    delay(if (percent == 5) 700 else 90)
                                 }
                             }
                             4 -> { // Flow: systems light up in sequence, as if connecting
@@ -452,9 +452,9 @@ class LedBleManager(
                         delay(70)
                     }
                     5 -> {
-                        (1..10).map { i -> (30.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(30) + (1..14).map { i -> (30.0 + 70.0 * (1 - kotlin.math.cos(Math.PI * i / 14)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
+                        (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(5) + (1..16).map { i -> (5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
                             writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                            delay(if (percent == 30) 700 else 90)
+                            delay(if (percent == 5) 700 else 90)
                         }
                     }
                     4 -> {
