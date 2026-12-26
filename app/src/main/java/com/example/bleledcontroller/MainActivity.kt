@@ -498,6 +498,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
 
         item {
             val currentLabel = zoneLabelsJa[selectedZone] ?: "選択部位"
+            val shortLabel = mapOf("ambient_upper" to "上段")[selectedZone] ?: currentLabel
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -625,7 +626,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             contentColor = AccentGold
                         )
                     ) {
-                        Text("$currentLabel ON", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("$shortLabel ON", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                     Button(
                         onClick = { manager.setZonePower(selectedZone, false) },
@@ -636,7 +637,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             contentColor = TextMuted
                         )
                     ) {
-                        Text("$currentLabel OFF", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("$shortLabel OFF", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                     }
                 }
                 OutlinedButton(
