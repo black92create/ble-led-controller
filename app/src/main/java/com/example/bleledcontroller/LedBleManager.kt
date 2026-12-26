@@ -339,7 +339,7 @@ class LedBleManager(
                                 if (spec.id == "ambient_main") {
                                     // Vendor mode 25 (forward red tail) captured via HCI:
                                     // 7B FF 03 19 FF FF FF FF BF. Restore below returns to saved color.
-                                    writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, 0x19, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                                    writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, tailModeFor(saved.r, saved.g, saved.b).toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
                                     delay(6500)
                                 }
                                 val order = if (spec.id == "eyeline" || spec.id == "angel_eye") {
@@ -391,6 +391,24 @@ class LedBleManager(
     }
 
 
+
+    // Vendor "tail" modes have fixed colors: 25 red, 27 green, 29 blue,
+    // 31 yellow, 33 cyan, 35 purple (pairs of forward/reverse per color).
+    // White uses 23 (colorful tail). Pick the closest one to the saved color.
+    private fun tailModeFor(r: Int, g: Int, b: Int): Int {
+        val maxC = maxOf(r, g, b)
+        val minC = minOf(r, g, b)
+        if (maxC - minC < 40) return 23 // white / near-white -> colorful tail
+        return when {
+            r > 150 && g > 150 && b < 120 -> 31 // yellow
+            g > 150 && b > 150 && r < 120 -> 33 // cyan
+            r > 150 && b > 150 && g < 120 -> 35 // purple / magenta
+            r >= g && r >= b -> 25 // red
+            g >= r && g >= b -> 27 // green
+            else -> 29 // blue
+        }
+    }
+
     fun playWelcomeNow() {
         LedDeviceSpec.TARGETS.forEach { spec ->
             if (_statuses.value[spec.id] != ConnState.CONNECTED) return@forEach
@@ -423,7 +441,7 @@ class LedBleManager(
                             delay(6500)
                         }
                         if (spec.id == "ambient_main") {
-                            writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, 0x19, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                            writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, tailModeFor(saved.r, saved.g, saved.b).toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
                             delay(6500)
                         }
                         val order = if (group == "headlight") listOf("angel_eye", "eyeline") else listOf("ambient_main", "ambient_upper", "star_mat")
