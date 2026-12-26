@@ -366,7 +366,7 @@ class LedBleManager(
                                 }
                             }
                             3 -> { // Wave: smooth brightness swells
-                                (0..40).map { i -> (65.0 - 35.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
+                                (0..40).map { i -> (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
                                     writeRaw(spec, spec.colorCommand(
                                         scaleColor(sr, percent),
                                         scaleColor(sg, percent),
@@ -436,7 +436,7 @@ class LedBleManager(
                             delay(280)
                         }
                     }
-                    3 -> (0..40).map { i -> (65.0 - 35.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
+                    3 -> (0..40).map { i -> (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
                         writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
                         delay(70)
                     }
