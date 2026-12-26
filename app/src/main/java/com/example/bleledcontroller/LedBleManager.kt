@@ -330,14 +330,14 @@ class LedBleManager(
                                     writeRaw(spec, spec.powerCommand(false, sr, sg, sb, nextSeq()))
                                     delay(700)
                                     writeRaw(spec, spec.powerCommand(true, sr, sg, sb, nextSeq()))
-                                    delay(4500)
+                                    delay(6500)
                                 }
                                 val order = if (spec.id == "eyeline" || spec.id == "angel_eye") {
                                     listOf("angel_eye", "eyeline")
                                 } else {
                                     listOf("ambient_main", "ambient_upper", "star_mat")
                                 }
-                                val index = order.indexOf(spec.id)
+                                val index = if (spec.id == "ambient_upper") -1 else order.indexOf(spec.id)
                                 if (index >= 0) {
                                     writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
                                     delay(index * 380L)
@@ -409,10 +409,10 @@ class LedBleManager(
                             writeRaw(spec, spec.powerCommand(false, sr, sg, sb, nextSeq()))
                             delay(700)
                             writeRaw(spec, spec.powerCommand(true, sr, sg, sb, nextSeq()))
-                            delay(4500)
+                            delay(6500)
                         }
                         val order = if (group == "headlight") listOf("angel_eye", "eyeline") else listOf("ambient_main", "ambient_upper", "star_mat")
-                        val index = order.indexOf(spec.id)
+                        val index = if (spec.id == "ambient_upper") -1 else order.indexOf(spec.id)
                         if (index >= 0) {
                             writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
                             delay(index * 380L)
