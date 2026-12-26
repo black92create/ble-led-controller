@@ -306,15 +306,15 @@ class LedBleManager(
                         }
                         // Welcome sequence in the previously saved color.
                         when (prefs.loadWelcomePattern(if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior")) {
-                            1 -> { // Fade in
-                                listOf(10, 30, 55, 80).forEach { percent ->
+                            1 -> { // Fade in: 18 sine-eased steps for smoothness
+                                (1..18).map { i -> (100.0 * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
                                     writeRaw(spec, spec.colorCommand(
                                         scaleColor(sr, percent),
                                         scaleColor(sg, percent),
                                         scaleColor(sb, percent),
                                         nextSeq()
                                     ))
-                                    delay(220)
+                                    delay(90)
                                 }
                             }
                             2 -> { // Rainbow: cycle hues once, then restore saved color
@@ -422,9 +422,9 @@ class LedBleManager(
                 val sb = scaleColor(saved.b, saved.brightness)
                 val group = if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior"
                 when (prefs.loadWelcomePattern(group)) {
-                    1 -> listOf(5, 20, 40, 65, 85, 100).forEach { percent ->
+                    1 -> (1..18).map { i -> (100.0 * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
                         writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                        delay(200)
+                        delay(90)
                     }
                     2 -> {
                         val m = maxOf(sr, sg, sb).coerceAtLeast(60)
