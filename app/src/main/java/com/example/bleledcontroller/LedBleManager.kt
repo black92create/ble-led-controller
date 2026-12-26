@@ -324,6 +324,14 @@ class LedBleManager(
                                 }
                             }
                             4 -> { // Flow: systems light up in sequence, as if connecting
+                                if (spec.id == "ambient_upper") {
+                                    // Built-in opening flow: power-cycle the module so its
+                                    // own white flowing opening runs, then restore color below.
+                                    writeRaw(spec, spec.powerCommand(false, sr, sg, sb, nextSeq()))
+                                    delay(700)
+                                    writeRaw(spec, spec.powerCommand(true, sr, sg, sb, nextSeq()))
+                                    delay(4500)
+                                }
                                 val order = if (spec.id == "eyeline" || spec.id == "angel_eye") {
                                     listOf("angel_eye", "eyeline")
                                 } else {
@@ -397,6 +405,12 @@ class LedBleManager(
                         delay(260)
                     }
                     4 -> {
+                        if (spec.id == "ambient_upper") {
+                            writeRaw(spec, spec.powerCommand(false, sr, sg, sb, nextSeq()))
+                            delay(700)
+                            writeRaw(spec, spec.powerCommand(true, sr, sg, sb, nextSeq()))
+                            delay(4500)
+                        }
                         val order = if (group == "headlight") listOf("angel_eye", "eyeline") else listOf("ambient_main", "ambient_upper", "star_mat")
                         val index = order.indexOf(spec.id)
                         if (index >= 0) {
