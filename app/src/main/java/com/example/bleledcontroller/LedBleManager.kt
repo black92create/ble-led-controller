@@ -317,12 +317,14 @@ class LedBleManager(
                                     delay(220)
                                 }
                             }
-                            2 -> { // Blink twice
-                                repeat(2) {
-                                    writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
-                                    delay(220)
-                                    writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
-                                    delay(320)
+                            2 -> { // Rainbow: cycle hues once, then restore saved color
+                                val m = maxOf(sr, sg, sb).coerceAtLeast(60)
+                                listOf(
+                                    Triple(m, 0, 0), Triple(m, m, 0), Triple(0, m, 0),
+                                    Triple(0, m, m), Triple(0, 0, m), Triple(m, 0, m)
+                                ).forEach { (cr, cg, cb) ->
+                                    writeRaw(spec, spec.colorCommand(cr, cg, cb, nextSeq()))
+                                    delay(280)
                                 }
                             }
                             4 -> { // Flow: systems light up in sequence, as if connecting
@@ -363,15 +365,15 @@ class LedBleManager(
                                     delay(180)
                                 }
                             }
-                            3 -> { // Pulse
-                                listOf(100, 25, 100, 25, 70).forEach { percent ->
+                            3 -> { // Wave: smooth brightness swells
+                                listOf(100, 80, 55, 35, 55, 80, 100, 80, 55, 35, 55, 80).forEach { percent ->
                                     writeRaw(spec, spec.colorCommand(
                                         scaleColor(sr, percent),
                                         scaleColor(sg, percent),
                                         scaleColor(sb, percent),
                                         nextSeq()
                                     ))
-                                    delay(260)
+                                    delay(180)
                                 }
                             }
                         }
@@ -424,13 +426,19 @@ class LedBleManager(
                         writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
                         delay(200)
                     }
-                    2 -> repeat(2) {
-                        writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq())); delay(220)
-                        writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq())); delay(320)
+                    2 -> {
+                        val m = maxOf(sr, sg, sb).coerceAtLeast(60)
+                        listOf(
+                            Triple(m, 0, 0), Triple(m, m, 0), Triple(0, m, 0),
+                            Triple(0, m, m), Triple(0, 0, m), Triple(m, 0, m)
+                        ).forEach { (cr, cg, cb) ->
+                            writeRaw(spec, spec.colorCommand(cr, cg, cb, nextSeq()))
+                            delay(280)
+                        }
                     }
-                    3 -> listOf(100, 25, 100, 25, 70, 100).forEach { percent ->
+                    3 -> listOf(100, 80, 55, 35, 55, 80, 100, 80, 55, 35, 55, 80, 100).forEach { percent ->
                         writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                        delay(260)
+                        delay(180)
                     }
                     4 -> {
                         if (spec.id == "ambient_upper") {

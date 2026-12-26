@@ -779,7 +779,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            listOf("なし", "フェード", "点滅", "パルス", "流れる").forEachIndexed { idx, label ->
+                            listOf("なし", "フェード", "レインボー", "ゆらぎ", "流れる").forEachIndexed { idx, label ->
                                 val selected = currentPattern == idx
                                 Box(
                                     modifier = Modifier
