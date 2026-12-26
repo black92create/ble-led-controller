@@ -362,18 +362,18 @@ class LedBleManager(
                                         scaleColor(sb, percent),
                                         nextSeq()
                                     ))
-                                    delay(180)
+                                    delay(70)
                                 }
                             }
                             3 -> { // Wave: smooth brightness swells
-                                listOf(100, 80, 55, 35, 55, 80, 100, 80, 55, 35, 55, 80).forEach { percent ->
+                                (0..40).map { i -> (65.0 - 35.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
                                     writeRaw(spec, spec.colorCommand(
                                         scaleColor(sr, percent),
                                         scaleColor(sg, percent),
                                         scaleColor(sb, percent),
                                         nextSeq()
                                     ))
-                                    delay(180)
+                                    delay(70)
                                 }
                             }
                         }
@@ -436,9 +436,9 @@ class LedBleManager(
                             delay(280)
                         }
                     }
-                    3 -> listOf(100, 80, 55, 35, 55, 80, 100, 80, 55, 35, 55, 80, 100).forEach { percent ->
+                    3 -> (0..40).map { i -> (65.0 - 35.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
                         writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                        delay(180)
+                        delay(70)
                     }
                     4 -> {
                         if (spec.id == "ambient_upper") {
@@ -459,7 +459,7 @@ class LedBleManager(
                             delay(index * 380L)
                             listOf(15, 45, 75, 100).forEach { percent ->
                                 writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                                delay(180)
+                                delay(70)
                             }
                         }
                     }
