@@ -331,12 +331,18 @@ class LedBleManager(
                                     writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
                                     delay(6500)
                                 }
+                                if (spec.id == "ambient_main") {
+                                    // Vendor mode 25 (forward red tail) captured via HCI:
+                                    // 7B FF 03 19 FF FF FF FF BF. Restore below returns to saved color.
+                                    writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, 0x19, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                                    delay(6500)
+                                }
                                 val order = if (spec.id == "eyeline" || spec.id == "angel_eye") {
                                     listOf("angel_eye", "eyeline")
                                 } else {
                                     listOf("ambient_main", "ambient_upper", "star_mat")
                                 }
-                                val index = if (spec.id == "ambient_upper") -1 else order.indexOf(spec.id)
+                                val index = if (spec.id == "ambient_upper" || spec.id == "ambient_main") -1 else order.indexOf(spec.id)
                                 if (index >= 0) {
                                     writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
                                     delay(index * 380L)
@@ -408,8 +414,12 @@ class LedBleManager(
                             writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
                             delay(6500)
                         }
+                        if (spec.id == "ambient_main") {
+                            writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, 0x19, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                            delay(6500)
+                        }
                         val order = if (group == "headlight") listOf("angel_eye", "eyeline") else listOf("ambient_main", "ambient_upper", "star_mat")
-                        val index = if (spec.id == "ambient_upper") -1 else order.indexOf(spec.id)
+                        val index = if (spec.id == "ambient_upper" || spec.id == "ambient_main") -1 else order.indexOf(spec.id)
                         if (index >= 0) {
                             writeRaw(spec, spec.colorCommand(0, 0, 0, nextSeq()))
                             delay(index * 380L)
