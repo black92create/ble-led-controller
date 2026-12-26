@@ -163,6 +163,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     )
     val interiorZones = listOf(
         Triple("interior", "車内照明", "Ambient / Starlight"),
+        Triple("ambient_upper", "アンビエント上段", "Ambient Upper"),
         Triple("all", "一括（全体）", "All Lights")
     )
     val currentZones = if (activeTab == 0) headlightZones else interiorZones
@@ -172,7 +173,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
         "eyeline" to "アイライン",
         "angel_eye" to "イカリング",
         "interior" to "車内照明",
-        "headlight" to "ヘッドライト一括"
+        "headlight" to "ヘッドライト一括",
+        "ambient_upper" to "アンビエント上段"
     )
 
     val presets = listOf(
@@ -640,7 +642,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 OutlinedButton(
                     onClick = {
                         r = 255; g = 255; b = 255; brightness = 100f
-                        listOf("angel_eye", "eyeline", "headlight", "interior", "all").forEach { zone ->
+                        listOf("angel_eye", "eyeline", "headlight", "interior", "ambient_upper", "all").forEach { zone ->
                             prefs.saveZone(zone, 255, 255, 255, 100)
                         }
                         manager.setZonePower("all", true)

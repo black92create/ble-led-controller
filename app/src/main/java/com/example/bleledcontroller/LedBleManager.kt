@@ -76,6 +76,7 @@ class LedBleManager(
             "angel_eye" -> LedDeviceSpec.TARGETS.filter { it.id == "angel_eye" }
             "headlight" -> LedDeviceSpec.TARGETS.filter { it.id == "eyeline" || it.id == "angel_eye" }
             "interior" -> LedDeviceSpec.TARGETS.filter { it.id != "eyeline" && it.id != "angel_eye" }
+            "ambient_upper" -> LedDeviceSpec.TARGETS.filter { it.id == "ambient_upper" }
             else -> LedDeviceSpec.TARGETS
         }
     }
@@ -432,7 +433,7 @@ class LedBleManager(
 
         val targets = specsForZone(zone)
         if (zone == "all") {
-            listOf("eyeline", "angel_eye", "headlight", "interior").forEach { z ->
+            listOf("eyeline", "angel_eye", "headlight", "interior", "ambient_upper").forEach { z ->
                 prefs.saveZoneColor(z, r, g, b)
                 prefs.saveZoneBrightness(z, brightness)
                 prefs.saveZonePower(z, true)
@@ -445,6 +446,11 @@ class LedBleManager(
             prefs.saveZoneColor(zone, r, g, b)
             prefs.saveZoneBrightness(zone, brightness)
             prefs.saveZonePower(zone, true)
+            if (zone == "interior") {
+                prefs.saveZoneColor("ambient_upper", r, g, b)
+                prefs.saveZoneBrightness("ambient_upper", brightness)
+                prefs.saveZonePower("ambient_upper", true)
+            }
             targets.forEach { spec ->
                 saveDeviceColorIndividual(spec, r, g, b, brightness, isOn = true)
             }
@@ -462,7 +468,7 @@ class LedBleManager(
     fun setZonePower(zone: String, on: Boolean) {
         val targets = specsForZone(zone)
         if (zone == "all") {
-            listOf("eyeline", "angel_eye", "headlight", "interior").forEach { z ->
+            listOf("eyeline", "angel_eye", "headlight", "interior", "ambient_upper").forEach { z ->
                 prefs.saveZonePower(z, on)
             }
             targets.forEach { spec ->
@@ -471,6 +477,7 @@ class LedBleManager(
             _ledState.value = _ledState.value.copy(isOn = on)
         } else {
             prefs.saveZonePower(zone, on)
+            if (zone == "interior") prefs.saveZonePower("ambient_upper", on)
             targets.forEach { spec ->
                 saveDevicePowerIndividual(spec, on)
             }
