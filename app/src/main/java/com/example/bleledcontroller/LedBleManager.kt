@@ -395,6 +395,7 @@ class LedBleManager(
                         spec.powerCommand(false, sr, sg, sb, nextSeq())
                     }
                     writeRaw(spec, restoreCmd)
+                    if (saved.isOn) writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                 }
             } else {
                 updateStatus(spec.id, ConnState.DISCONNECTED)
@@ -483,6 +484,7 @@ class LedBleManager(
                     else -> writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
                 }
                 writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
             }
         }
     }
