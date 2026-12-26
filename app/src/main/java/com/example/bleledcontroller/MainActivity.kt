@@ -837,7 +837,8 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
             }
         }
 
-    }        if (showChannels) {
+    }
+        if (showChannels) {
             androidx.compose.ui.window.Dialog(onDismissRequest = { showChannels = false }) {
                 Column(
                     modifier = Modifier
