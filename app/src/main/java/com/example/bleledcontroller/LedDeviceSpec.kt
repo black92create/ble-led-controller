@@ -107,6 +107,17 @@ data class LedDeviceSpec(
 
     // Dedicated brightness commands captured from each vendor app (HCI, 2026-12-26).
     // Vendor apps keep color and brightness independent; scaling RGB alone stays dim.
+    // The vendor color frame carries an output-channel byte (0/1/2 in
+    // captures; the main unit has 3 outputs, 60x60x60 pixel points).
+    // Sending only channel 0 left the foot lights on their old color.
+    fun colorCommandForChannel(r: Int, g: Int, b: Int, channel: Int): ByteArray {
+        return byteArrayOf(
+            0x7B, 0xFF.toByte(), 0x07,
+            r.coerceIn(0, 255).toByte(), g.coerceIn(0, 255).toByte(), b.coerceIn(0, 255).toByte(),
+            channel.toByte(), 0xFF.toByte(), 0xBF.toByte()
+        )
+    }
+
     // Vendor Welcome / Cancel Welcome, captured from LED LAMP 2026-12-27.
     // Register (Welcome tap) = value 0x00, Cancel = 0x01, by tap order.
     fun welcomeRegisterCommand(register: Boolean): ByteArray? {

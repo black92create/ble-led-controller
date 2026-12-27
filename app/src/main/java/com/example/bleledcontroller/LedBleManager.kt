@@ -271,7 +271,7 @@ class LedBleManager(
                     val sb = scaleColor(saved.b, saved.brightness)
                     if (saved.isOn) {
                         // Override the built-in white opening with the saved color right away.
-                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                        writeColorAll(spec, saved.r, saved.g, saved.b)
                         writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                         if (spec.id != "eyeline" && spec.id != "angel_eye") {
                             val waitMs = prefs.loadWelcomeDelaySeconds() * 1000L
@@ -279,13 +279,13 @@ class LedBleManager(
                             while (waited < waitMs) {
                                 delay(300)
                                 waited += 300
-                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                                writeColorAll(spec, saved.r, saved.g, saved.b)
                             }
                         }
                         // Welcome sequence in the previously saved color.
                         when (prefs.loadWelcomePattern(if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior")) {
                             1 -> { // Fade in via brightness command: hue stays exactly the saved color
-                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                                writeColorAll(spec, saved.r, saved.g, saved.b)
                                 val target = saved.brightness.coerceIn(1, 100)
                                 (1..18).map { i -> (target * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, target) }.forEach { bp ->
                                     writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
@@ -296,7 +296,7 @@ class LedBleManager(
                             4 -> { // Theater: dim via the brightness command so the hue never shifts.
                                 // (Scaling RGB down truncates the weaker channel to 0 at
                                 // low light, which turned purple into blue.)
-                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                                writeColorAll(spec, saved.r, saved.g, saved.b)
                                 val target = saved.brightness.coerceIn(1, 100)
                                 (1..24).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 24)) / 2).toInt().coerceIn(1, 5) }.distinct().forEach { p ->
                                     writeRaw(spec, spec.brightnessCommand(p, nextSeq()))
@@ -348,7 +348,7 @@ class LedBleManager(
                                 }
                             }
                             2 -> { // Wave via brightness command (20%..100% of the saved brightness)
-                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                                writeColorAll(spec, saved.r, saved.g, saved.b)
                                 val target = saved.brightness.coerceIn(1, 100)
                                 (0..40).map { i -> (target * (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)) / 100).toInt().coerceIn(1, target) }.forEach { bp ->
                                     writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
@@ -357,12 +357,11 @@ class LedBleManager(
                             }
                         }
                     }
-                    val restoreCmd = if (saved.isOn) {
-                        spec.colorCommand(saved.r, saved.g, saved.b, nextSeq())
+                    if (saved.isOn) {
+                        writeColorAll(spec, saved.r, saved.g, saved.b)
                     } else {
-                        spec.powerCommand(false, sr, sg, sb, nextSeq())
+                        writeRaw(spec, spec.powerCommand(false, sr, sg, sb, nextSeq()))
                     }
-                    writeRaw(spec, restoreCmd)
                     if (saved.isOn) writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                 }
             } else {
@@ -403,7 +402,7 @@ class LedBleManager(
                 val group = if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior"
                 when (prefs.loadWelcomePattern(group)) {
                     1 -> {
-                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                        writeColorAll(spec, saved.r, saved.g, saved.b)
                         val target = saved.brightness.coerceIn(1, 100)
                         (1..18).map { i -> (target * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, target) }.forEach { bp ->
                             writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
@@ -412,7 +411,7 @@ class LedBleManager(
                         writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                     }
                     2 -> {
-                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                        writeColorAll(spec, saved.r, saved.g, saved.b)
                         val target = saved.brightness.coerceIn(1, 100)
                         (0..40).map { i -> (target * (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)) / 100).toInt().coerceIn(1, target) }.forEach { bp ->
                             writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
@@ -421,7 +420,7 @@ class LedBleManager(
                     }
                     4 -> {
                         // Theater via brightness command: hue stays exactly the saved color.
-                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                        writeColorAll(spec, saved.r, saved.g, saved.b)
                         val target = saved.brightness.coerceIn(1, 100)
                         (1..24).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 24)) / 2).toInt().coerceIn(1, 5) }.distinct().forEach { bp ->
                             writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
@@ -459,7 +458,7 @@ class LedBleManager(
                     }
                     else -> writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
                 }
-                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                writeColorAll(spec, saved.r, saved.g, saved.b)
                 writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
             }
         }
@@ -517,10 +516,23 @@ class LedBleManager(
             targets.forEach { spec ->
                 // Full-strength color plus the vendor brightness channel, so MAX
                 // in this app matches MAX in the vendor apps.
-                writeRaw(spec, spec.colorCommand(r, g, b, seq))
+                writeColorAll(spec, r, g, b)
                 delay(30)
                 writeRaw(spec, spec.brightnessCommand(brightness, nextSeq()))
                 delay(if (isStarlightSpec(spec)) 120 else 40)
+            }
+        }
+    }
+
+    // Solid-color send. For the interior main unit, the same color is also
+    // sent to output channels 1 and 2 (foot lights etc.), which otherwise
+    // keep their previous color.
+    private suspend fun writeColorAll(spec: LedDeviceSpec, r: Int, g: Int, b: Int) {
+        writeRaw(spec, spec.colorCommand(r, g, b, nextSeq()))
+        if (spec.id == "ambient_main") {
+            for (ch in 1..2) {
+                delay(30)
+                writeRaw(spec, spec.colorCommandForChannel(r, g, b, ch))
             }
         }
     }
@@ -563,7 +575,13 @@ class LedBleManager(
                 val sr = scaleColor(saved.r, saved.brightness)
                 val sg = scaleColor(saved.g, saved.brightness)
                 val sb = scaleColor(saved.b, saved.brightness)
-                writeRaw(spec, spec.powerCommand(on, sr, sg, sb, seq))
+                if (spec.protocol == LedProtocol.ATW_PDL) {
+                    writeRaw(spec, spec.powerCommand(on, sr, sg, sb, seq))
+                } else if (on) {
+                    writeColorAll(spec, sr, sg, sb)
+                } else {
+                    writeColorAll(spec, 0, 0, 0)
+                }
                 delay(if (isStarlightSpec(spec)) 120 else 40)
             }
         }
@@ -576,7 +594,13 @@ class LedBleManager(
             val sr = scaleColor(saved.r, saved.brightness)
             val sg = scaleColor(saved.g, saved.brightness)
             val sb = scaleColor(saved.b, saved.brightness)
-            writeRaw(spec, spec.powerCommand(on, sr, sg, sb, nextSeq()))
+            if (spec.protocol == LedProtocol.ATW_PDL) {
+                writeRaw(spec, spec.powerCommand(on, sr, sg, sb, nextSeq()))
+            } else if (on) {
+                writeColorAll(spec, sr, sg, sb)
+            } else {
+                writeColorAll(spec, 0, 0, 0)
+            }
         }
     }
 
