@@ -271,8 +271,7 @@ class LedBleManager(
                     val sb = scaleColor(saved.b, saved.brightness)
                     if (saved.isOn) {
                         // Override the built-in white opening with the saved color right away.
-                        writeColorAll(spec, saved.r, saved.g, saved.b)
-                        writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
+                        applyColorBrightness(spec, saved.r, saved.g, saved.b, saved.brightness)
                         if (spec.id != "eyeline" && spec.id != "angel_eye") {
                             val waitMs = prefs.loadWelcomeDelaySeconds() * 1000L
                             var waited = 0L
@@ -307,6 +306,7 @@ class LedBleManager(
                                 when (spec.id) {
                                     "ambient_main" -> {
                                         val fwd = tailModeFor(saved.r, saved.g, saved.b)
+                                        writeRaw(spec, speedFrame())
                                         writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, fwd.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
                                         delay(2500)
                                         writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, (fwd + 1).toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
@@ -347,6 +347,7 @@ class LedBleManager(
                                 if (spec.id == "ambient_main") {
                                     // Vendor mode 25 (forward red tail) captured via HCI:
                                     // 7B FF 03 19 FF FF FF FF BF. Restore below returns to saved color.
+                                    writeRaw(spec, speedFrame())
                                     writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, tailModeFor(saved.r, saved.g, saved.b).toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
                                     delay(6500)
                                 }
@@ -381,11 +382,10 @@ class LedBleManager(
                         }
                     }
                     if (saved.isOn) {
-                        writeColorAll(spec, saved.r, saved.g, saved.b)
+                        applyColorBrightness(spec, saved.r, saved.g, saved.b, saved.brightness)
                     } else {
                         writeRaw(spec, spec.powerCommand(false, sr, sg, sb, nextSeq()))
                     }
-                    if (saved.isOn) writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                 }
             } else {
                 updateStatus(spec.id, ConnState.DISCONNECTED)
@@ -455,7 +455,7 @@ class LedBleManager(
                         // Meteor: vendor tail modes (main), native flow (upper), sharp pulses (others)
                         when (spec.id) {
                             "ambient_main" -> {
-                                writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
+                                writeRaw(spec, speedFrame())
                                 val fwd = tailModeFor(saved.r, saved.g, saved.b)
                                 writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, fwd.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
                                 delay(2500)
@@ -493,6 +493,7 @@ class LedBleManager(
                             delay(6500)
                         }
                         if (spec.id == "ambient_main") {
+                            writeRaw(spec, speedFrame())
                             writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, tailModeFor(saved.r, saved.g, saved.b).toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
                             delay(6500)
                         }
@@ -509,8 +510,7 @@ class LedBleManager(
                     }
                     else -> writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
                 }
-                writeColorAll(spec, saved.r, saved.g, saved.b)
-                writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
+                applyColorBrightness(spec, saved.r, saved.g, saved.b, saved.brightness)
             }
         }
     }
@@ -565,15 +565,34 @@ class LedBleManager(
         scope.launch {
             val seq = nextSeq()
             targets.forEach { spec ->
-                // Full-strength color plus the vendor brightness channel, so MAX
-                // in this app matches MAX in the vendor apps.
-                writeColorAll(spec, r, g, b)
-                delay(30)
-                writeRaw(spec, spec.brightnessCommand(brightness, nextSeq()))
+                applyColorBrightness(spec, r, g, b, brightness)
                 delay(if (isStarlightSpec(spec)) 120 else 40)
             }
         }
     }
+
+    // Apply a color at a brightness. IMPORTANT: on the LED LAMP family the
+    // vendor app conveys brightness ONLY by scaling the color frame's RGB
+    // (proven by the 2026-12-26 brightness-drag capture: 200+ scaled color
+    // frames, no brightness register writes). The 7B FF 01 20 register does
+    // not dim the light, so restores that sent an unscaled color plus that
+    // register left the light at MAX. Other families have real brightness
+    // commands and keep the unscaled color + brightness command pair.
+    private suspend fun applyColorBrightness(spec: LedDeviceSpec, r: Int, g: Int, b: Int, brightness: Int) {
+        if (spec.protocol == LedProtocol.LED_DMX_CAR) {
+            writeColorAll(spec, scaleColor(r, brightness), scaleColor(g, brightness), scaleColor(b, brightness))
+        } else {
+            writeColorAll(spec, r, g, b)
+            delay(30)
+            writeRaw(spec, spec.brightnessCommand(brightness, nextSeq()))
+        }
+    }
+
+    // Vendor speed frame for dynamic modes (7B FF 02 40 ..., speed 64).
+    // The tail modes only move while a speed is set on the module; the
+    // vendor session that showed the flowing tail had this set beforehand.
+    private fun speedFrame(): ByteArray =
+        byteArrayOf(0x7B, 0xFF.toByte(), 0x02, 0x40, 0xFF.toByte(), 0x00, 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte())
 
     // One-shot float scaling with rounding. Scaling in two integer steps
     // truncated the weaker channel to 0 at low light (purple turned blue);
