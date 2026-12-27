@@ -292,17 +292,7 @@ class LedBleManager(
                                 }
                                 writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                             }
-                            2 -> { // Rainbow: cycle hues once, then restore saved color
-                                val m = maxOf(sr, sg, sb).coerceAtLeast(60)
-                                listOf(
-                                    Triple(m, 0, 0), Triple(m, m, 0), Triple(0, m, 0),
-                                    Triple(0, m, m), Triple(0, 0, m), Triple(m, 0, m)
-                                ).forEach { (cr, cg, cb) ->
-                                    writeRaw(spec, spec.colorCommand(cr, cg, cb, nextSeq()))
-                                    delay(280)
-                                }
-                            }
-                            5 -> { // Theater: dim via the brightness command so the hue never shifts.
+                            4 -> { // Theater: dim via the brightness command so the hue never shifts.
                                 // (Scaling RGB down truncates the weaker channel to 0 at
                                 // low light, which turned purple into blue.)
                                 writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
@@ -318,7 +308,7 @@ class LedBleManager(
                                 }
                                 writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                             }
-                            4 -> { // Flow: systems light up in sequence, as if connecting
+                            3 -> { // Flow: systems light up in sequence, as if connecting
                                 if (spec.id == "ambient_upper") {
                                     // Real flowing mode captured from the vendor app: <3001>.
                                     // Let it run, then the restore below returns to saved color.
@@ -356,7 +346,7 @@ class LedBleManager(
                                     delay(70)
                                 }
                             }
-                            3 -> { // Wave via brightness command (20%..100% of the saved brightness)
+                            2 -> { // Wave via brightness command (20%..100% of the saved brightness)
                                 writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                                 val target = saved.brightness.coerceIn(1, 100)
                                 (0..40).map { i -> (target * (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)) / 100).toInt().coerceIn(1, target) }.forEach { bp ->
@@ -421,16 +411,6 @@ class LedBleManager(
                         writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                     }
                     2 -> {
-                        val m = maxOf(sr, sg, sb).coerceAtLeast(60)
-                        listOf(
-                            Triple(m, 0, 0), Triple(m, m, 0), Triple(0, m, 0),
-                            Triple(0, m, m), Triple(0, 0, m), Triple(m, 0, m)
-                        ).forEach { (cr, cg, cb) ->
-                            writeRaw(spec, spec.colorCommand(cr, cg, cb, nextSeq()))
-                            delay(280)
-                        }
-                    }
-                    3 -> {
                         writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                         val target = saved.brightness.coerceIn(1, 100)
                         (0..40).map { i -> (target * (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)) / 100).toInt().coerceIn(1, target) }.forEach { bp ->
@@ -438,7 +418,7 @@ class LedBleManager(
                             delay(70)
                         }
                     }
-                    5 -> {
+                    4 -> {
                         // Theater via brightness command: hue stays exactly the saved color.
                         writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                         val target = saved.brightness.coerceIn(1, 100)
@@ -453,7 +433,7 @@ class LedBleManager(
                         }
                         writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                     }
-                    4 -> {
+                    3 -> {
                         if (spec.id == "ambient_upper") {
                             writeRaw(spec, "<0400>".toByteArray(Charsets.US_ASCII))
                             writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))

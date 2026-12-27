@@ -84,9 +84,24 @@ class LedPrefs(context: Context) {
         prefs.edit().putInt("welcome_pattern_$group", pattern.coerceIn(0, 5)).apply()
     }
 
+    // Pattern indices (v7.6): 0 none, 1 fade, 2 wave, 3 flow, 4 theater.
+    // All patterns run in the saved color and brightness; rainbow was removed.
+    private fun migrateWelcomePatternsIfNeeded() {
+        if (prefs.getBoolean("welcome_migrated_v76", false)) return
+        fun map(old: Int): Int = when (old) {
+            0 -> 0; 1 -> 1; 2 -> 1; 3 -> 2; 4 -> 3; 5 -> 4; else -> 1
+        }
+        val e = prefs.edit()
+        listOf("welcome_pattern", "welcome_pattern_headlight", "welcome_pattern_interior").forEach { key ->
+            if (prefs.contains(key)) e.putInt(key, map(prefs.getInt(key, 1)))
+        }
+        e.putBoolean("welcome_migrated_v76", true).apply()
+    }
+
     fun loadWelcomePattern(group: String): Int {
+        migrateWelcomePatternsIfNeeded()
         val fallback = prefs.getInt("welcome_pattern", 1)
-        return prefs.getInt("welcome_pattern_$group", fallback).coerceIn(0, 5)
+        return prefs.getInt("welcome_pattern_$group", fallback).coerceIn(0, 4)
     }
 
     fun saveWelcomeDelaySeconds(seconds: Int) {
