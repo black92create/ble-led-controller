@@ -586,13 +586,11 @@ class LedBleManager(
     // sent to output channels 1 and 2 (foot lights etc.), which otherwise
     // keep their previous color.
     private suspend fun writeColorAll(spec: LedDeviceSpec, r: Int, g: Int, b: Int) {
+        // NOTE: a 3-channel send (bytes 0/1/2) was tried in 7.9 for the foot
+        // lights, but it broke brightness restore (stuck at MAX) and the
+        // vendor tail modes. Reverted to the single proven frame until a
+        // dedicated foot-light capture identifies the real frame.
         writeRaw(spec, spec.colorCommand(r, g, b, nextSeq()))
-        if (spec.id == "ambient_main") {
-            for (ch in 1..2) {
-                delay(30)
-                writeRaw(spec, spec.colorCommandForChannel(r, g, b, ch))
-            }
-        }
     }
 
     // Register or cancel the built-in (vendor) welcome on LED LAMP family devices.
