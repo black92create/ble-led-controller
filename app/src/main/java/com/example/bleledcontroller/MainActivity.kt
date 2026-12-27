@@ -785,7 +785,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                     }
                 }
                 Text(
-                    text = "登録はLED LAMP系（アイライン・内装アンビエント）の今の色・モードが、電源ON時のオープニングになります",
+                    text = "登録/解除はLED LAMP系（アイライン・内装アンビエント）とアンビエント上段の純正ウェルカムに効きます",
                     color = TextMuted,
                     fontSize = 10.sp,
                     modifier = Modifier.padding(start = 2.dp)
