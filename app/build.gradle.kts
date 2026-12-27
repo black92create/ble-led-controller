@@ -12,8 +12,8 @@ android {
         applicationId = "com.example.bleledcontroller"
         minSdk = 26
         targetSdk = 35
-        versionCode = 67
-        versionName = "7.6"
+        versionCode = 68
+        versionName = "7.7"
     }
 
     buildFeatures {

@@ -165,6 +165,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     )
     val interiorZones = listOf(
         Triple("interior", "車内照明", "Ambient / Starlight"),
+        Triple("ambient_pair", "アンビエント一括", "Ambient Main + Upper"),
         Triple("ambient_upper", "アンビエント上段", "Ambient Upper"),
         Triple("all", "一括（全体）", "All Lights")
     )

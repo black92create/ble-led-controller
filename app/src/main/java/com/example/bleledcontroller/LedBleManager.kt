@@ -77,6 +77,7 @@ class LedBleManager(
             "headlight" -> LedDeviceSpec.TARGETS.filter { it.id == "eyeline" || it.id == "angel_eye" }
             "interior" -> LedDeviceSpec.TARGETS.filter { it.id != "eyeline" && it.id != "angel_eye" }
             "ambient_upper" -> LedDeviceSpec.TARGETS.filter { it.id == "ambient_upper" }
+            "ambient_pair" -> LedDeviceSpec.TARGETS.filter { it.id == "ambient_main" || it.id == "ambient_upper" }
             else -> LedDeviceSpec.TARGETS
         }
     }
@@ -492,6 +493,16 @@ class LedBleManager(
             prefs.saveZoneBrightness(zone, brightness)
             prefs.saveZonePower(zone, true)
             if (zone == "interior") {
+                prefs.saveZoneColor("ambient_upper", r, g, b)
+                prefs.saveZoneBrightness("ambient_upper", brightness)
+                prefs.saveZonePower("ambient_upper", true)
+            }
+            if (zone == "ambient_pair") {
+                // Keep the shared interior saves in sync so restore and the
+                // photo overlay (which read the interior zone) stay correct.
+                prefs.saveZoneColor("interior", r, g, b)
+                prefs.saveZoneBrightness("interior", brightness)
+                prefs.saveZonePower("interior", true)
                 prefs.saveZoneColor("ambient_upper", r, g, b)
                 prefs.saveZoneBrightness("ambient_upper", brightness)
                 prefs.saveZonePower("ambient_upper", true)
