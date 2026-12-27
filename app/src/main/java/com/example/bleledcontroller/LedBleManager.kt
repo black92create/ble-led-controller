@@ -455,6 +455,7 @@ class LedBleManager(
                         // Meteor: vendor tail modes (main), native flow (upper), sharp pulses (others)
                         when (spec.id) {
                             "ambient_main" -> {
+                                writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                                 val fwd = tailModeFor(saved.r, saved.g, saved.b)
                                 writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, fwd.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
                                 delay(2500)
@@ -462,6 +463,7 @@ class LedBleManager(
                                 delay(2500)
                             }
                             "ambient_upper" -> {
+                                writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                                 writeColorAll(spec, saved.r, saved.g, saved.b)
                                 writeRaw(spec, "<0400>".toByteArray(Charsets.US_ASCII))
                                 writeColorAll(spec, saved.r, saved.g, saved.b)
