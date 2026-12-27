@@ -107,6 +107,16 @@ data class LedDeviceSpec(
 
     // Dedicated brightness commands captured from each vendor app (HCI, 2026-12-26).
     // Vendor apps keep color and brightness independent; scaling RGB alone stays dim.
+    // Vendor Welcome / Cancel Welcome, captured from LED LAMP 2026-12-27.
+    // Register (Welcome tap) = value 0x00, Cancel = 0x01, by tap order.
+    fun welcomeRegisterCommand(register: Boolean): ByteArray? {
+        if (protocol != LedProtocol.LED_DMX_CAR) return null
+        return byteArrayOf(
+            0x7E, 0xFF.toByte(), 0x12, if (register) 0x00 else 0x01,
+            0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xEF.toByte()
+        )
+    }
+
     fun brightnessCommand(brightness: Int, seq: Int = 0): ByteArray {
         val br = brightness.coerceIn(0, 100)
         return when (protocol) {

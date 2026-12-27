@@ -764,6 +764,31 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 ) {
                     Text("ウェルカム演出を今すぐ再生", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { manager.setVendorWelcome(true) },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("純正ウェルカムを登録", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { manager.setVendorWelcome(false) },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("純正ウェルカムを解除", color = TextMuted, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
+                }
+                Text(
+                    text = "登録はLED LAMP系（アイライン・内装アンビエント）の今の色・モードが、電源ON時のオープニングになります",
+                    color = TextMuted,
+                    fontSize = 10.sp,
+                    modifier = Modifier.padding(start = 2.dp)
+                )
                 listOf(
                     Triple("ヘッドライト", headlightWelcomePattern) { idx: Int ->
                         headlightWelcomePattern = idx

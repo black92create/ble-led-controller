@@ -532,6 +532,19 @@ class LedBleManager(
         }
     }
 
+    // Register or cancel the built-in (vendor) welcome on LED LAMP family devices.
+    fun setVendorWelcome(register: Boolean) {
+        scope.launch {
+            LedDeviceSpec.TARGETS.forEach { spec ->
+                val cmd = spec.welcomeRegisterCommand(register) ?: return@forEach
+                if (_statuses.value[spec.id] == ConnState.CONNECTED) {
+                    writeRaw(spec, cmd)
+                    delay(60)
+                }
+            }
+        }
+    }
+
     fun setZonePower(zone: String, on: Boolean) {
         val targets = specsForZone(zone)
         if (zone == "all") {
