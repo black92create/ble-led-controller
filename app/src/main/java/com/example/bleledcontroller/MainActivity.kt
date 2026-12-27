@@ -125,6 +125,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
     var headlightWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("headlight")) }
     var interiorWelcomePattern by remember { mutableIntStateOf(prefs.loadWelcomePattern("interior")) }
     var welcomeDelaySeconds by remember { mutableIntStateOf(prefs.loadWelcomeDelaySeconds()) }
+    var welcomeDirty by remember { mutableStateOf(false) }
     var saveTargetSlot by remember { mutableIntStateOf(0) }
 
     val activeColor = Color(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255))
@@ -792,11 +793,11 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                 listOf(
                     Triple("ヘッドライト", headlightWelcomePattern) { idx: Int ->
                         headlightWelcomePattern = idx
-                        prefs.saveWelcomePattern("headlight", idx)
+                        welcomeDirty = true
                     },
                     Triple("内装", interiorWelcomePattern) { idx: Int ->
                         interiorWelcomePattern = idx
-                        prefs.saveWelcomePattern("interior", idx)
+                        welcomeDirty = true
                     }
                 ).forEach { (groupLabel, currentPattern, onSelect) ->
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -827,6 +828,28 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                             }
                         }
                     }
+                }
+                Button(
+                    onClick = {
+                        prefs.saveWelcomePattern("headlight", headlightWelcomePattern)
+                        prefs.saveWelcomePattern("interior", interiorWelcomePattern)
+                        welcomeDirty = false
+                    },
+                    enabled = welcomeDirty,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentGold,
+                        contentColor = Color.Black,
+                        disabledContainerColor = CockpitCardAlt,
+                        disabledContentColor = TextMuted
+                    )
+                ) {
+                    Text(
+                        if (welcomeDirty) "この演出に確定する" else "ウェルカム演出は確定済みです",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("開始遅延（内装）", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
