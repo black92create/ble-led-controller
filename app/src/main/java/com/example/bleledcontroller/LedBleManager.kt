@@ -298,12 +298,42 @@ class LedBleManager(
                                     delay(50)
                                 }
                                 delay(700)
-                                (1..56).map { i -> 5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * i / 56)) / 2 }.forEach { pct ->
+                                (1..64).map { i -> 5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * i / 64)) / 2 }.forEach { pct ->
                                     writeColorAll(spec, scaledOnce(saved.r, saved.brightness, pct), scaledOnce(saved.g, saved.brightness, pct), scaledOnce(saved.b, saved.brightness, pct))
                                     delay(55)
                                 }
                             }
-                            3 -> { // Flow: systems light up in sequence, as if connecting
+                                                        5 -> { // Meteor: vendor tail modes (main), native flow (upper), sharp pulses (others)
+                                when (spec.id) {
+                                    "ambient_main" -> {
+                                        val fwd = tailModeFor(saved.r, saved.g, saved.b)
+                                        writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, fwd.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                                        delay(2500)
+                                        writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, (fwd + 1).toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                                        delay(2500)
+                                    }
+                                    "ambient_upper" -> {
+                                        writeColorAll(spec, saved.r, saved.g, saved.b)
+                                        writeRaw(spec, "<0400>".toByteArray(Charsets.US_ASCII))
+                                        writeColorAll(spec, saved.r, saved.g, saved.b)
+                                        delay(400)
+                                        writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
+                                        delay(4600)
+                                    }
+                                    else -> {
+                                        val order = if (spec.id == "eyeline" || spec.id == "angel_eye") listOf("angel_eye", "eyeline") else listOf("star_mat")
+                                        delay(order.indexOf(spec.id).coerceAtLeast(0) * 600L)
+                                        repeat(3) {
+                                            writeColorAll(spec, scaledOnce(saved.r, saved.brightness, 100.0), scaledOnce(saved.g, saved.brightness, 100.0), scaledOnce(saved.b, saved.brightness, 100.0))
+                                            delay(150)
+                                            writeColorAll(spec, 0, 0, 0)
+                                            delay(300)
+                                        }
+                                        delay(3400)
+                                    }
+                                }
+                            }
+3 -> { // Flow: systems light up in sequence, as if connecting
                                 if (spec.id == "ambient_upper") {
                                     // Real flowing mode captured from the vendor app: <3001>.
                                     // Let it run, then the restore below returns to saved color.
@@ -416,9 +446,40 @@ class LedBleManager(
                             delay(50)
                         }
                         delay(700)
-                        (1..56).map { j -> 5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * j / 56)) / 2 }.forEach { pct ->
+                        (1..64).map { j -> 5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * j / 64)) / 2 }.forEach { pct ->
                             writeColorAll(spec, scaledOnce(saved.r, saved.brightness, pct), scaledOnce(saved.g, saved.brightness, pct), scaledOnce(saved.b, saved.brightness, pct))
                             delay(55)
+                        }
+                    }
+                    5 -> {
+                        // Meteor: vendor tail modes (main), native flow (upper), sharp pulses (others)
+                        when (spec.id) {
+                            "ambient_main" -> {
+                                val fwd = tailModeFor(saved.r, saved.g, saved.b)
+                                writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, fwd.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                                delay(2500)
+                                writeRaw(spec, byteArrayOf(0x7B, 0xFF.toByte(), 0x03, (fwd + 1).toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xBF.toByte()))
+                                delay(2500)
+                            }
+                            "ambient_upper" -> {
+                                writeColorAll(spec, saved.r, saved.g, saved.b)
+                                writeRaw(spec, "<0400>".toByteArray(Charsets.US_ASCII))
+                                writeColorAll(spec, saved.r, saved.g, saved.b)
+                                delay(400)
+                                writeRaw(spec, "<3001>".toByteArray(Charsets.US_ASCII))
+                                delay(4600)
+                            }
+                            else -> {
+                                val order = if (group == "headlight") listOf("angel_eye", "eyeline") else listOf("star_mat")
+                                delay(order.indexOf(spec.id).coerceAtLeast(0) * 600L)
+                                repeat(3) {
+                                    writeColorAll(spec, scaledOnce(saved.r, saved.brightness, 100.0), scaledOnce(saved.g, saved.brightness, 100.0), scaledOnce(saved.b, saved.brightness, 100.0))
+                                    delay(150)
+                                    writeColorAll(spec, 0, 0, 0)
+                                    delay(300)
+                                }
+                                delay(3400)
+                            }
                         }
                     }
                     3 -> {
