@@ -282,16 +282,14 @@ class LedBleManager(
                         }
                         // Welcome sequence in the previously saved color.
                         when (prefs.loadWelcomePattern(if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior")) {
-                            1 -> { // Fade in: 18 sine-eased steps for smoothness
-                                (1..18).map { i -> (100.0 * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
-                                    writeRaw(spec, spec.colorCommand(
-                                        scaleColor(sr, percent),
-                                        scaleColor(sg, percent),
-                                        scaleColor(sb, percent),
-                                        nextSeq()
-                                    ))
+                            1 -> { // Fade in via brightness command: hue stays exactly the saved color
+                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                                val target = saved.brightness.coerceIn(1, 100)
+                                (1..18).map { i -> (target * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, target) }.forEach { bp ->
+                                    writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
                                     delay(90)
                                 }
+                                writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                             }
                             2 -> { // Rainbow: cycle hues once, then restore saved color
                                 val m = maxOf(sr, sg, sb).coerceAtLeast(60)
@@ -357,14 +355,11 @@ class LedBleManager(
                                     delay(70)
                                 }
                             }
-                            3 -> { // Wave: smooth brightness swells
-                                (0..40).map { i -> (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
-                                    writeRaw(spec, spec.colorCommand(
-                                        scaleColor(sr, percent),
-                                        scaleColor(sg, percent),
-                                        scaleColor(sb, percent),
-                                        nextSeq()
-                                    ))
+                            3 -> { // Wave via brightness command (20%..100% of the saved brightness)
+                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                                val target = saved.brightness.coerceIn(1, 100)
+                                (0..40).map { i -> (target * (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)) / 100).toInt().coerceIn(1, target) }.forEach { bp ->
+                                    writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
                                     delay(70)
                                 }
                             }
@@ -415,9 +410,14 @@ class LedBleManager(
                 val sb = scaleColor(saved.b, saved.brightness)
                 val group = if (spec.id == "eyeline" || spec.id == "angel_eye") "headlight" else "interior"
                 when (prefs.loadWelcomePattern(group)) {
-                    1 -> (1..18).map { i -> (100.0 * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
-                        writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                        delay(90)
+                    1 -> {
+                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                        val target = saved.brightness.coerceIn(1, 100)
+                        (1..18).map { i -> (target * (1 - kotlin.math.cos(Math.PI * i / 18)) / 2).toInt().coerceIn(1, target) }.forEach { bp ->
+                            writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
+                            delay(90)
+                        }
+                        writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                     }
                     2 -> {
                         val m = maxOf(sr, sg, sb).coerceAtLeast(60)
@@ -429,9 +429,13 @@ class LedBleManager(
                             delay(280)
                         }
                     }
-                    3 -> (0..40).map { i -> (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)).toInt().coerceIn(5, 100) }.forEach { percent ->
-                        writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                        delay(70)
+                    3 -> {
+                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                        val target = saved.brightness.coerceIn(1, 100)
+                        (0..40).map { i -> (target * (60.0 - 40.0 * kotlin.math.cos(2 * Math.PI * i / 20)) / 100).toInt().coerceIn(1, target) }.forEach { bp ->
+                            writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
+                            delay(70)
+                        }
                     }
                     5 -> {
                         // Theater via brightness command: hue stays exactly the saved color.
