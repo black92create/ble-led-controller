@@ -270,7 +270,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         zoneKey = selectedZone,
                         r = dr, g = dg, b = db,
                         modifier = Modifier.size(210.dp),
-                        onColorChanged = { nr, ng, nb -> dr = nr; dg = ng; db = nb },
+                        onColorChanged = { nr, ng, nb -> dr = nr; dg = ng; db = nb; manager.setZoneColor(selectedZone, nr, ng, nb, dBright.toInt()) },
                         onColorCommit = { nr, ng, nb -> dr = nr; dg = ng; db = nb }
                     )
                     Row(
@@ -285,7 +285,7 @@ private fun ControllerScreen(manager: LedBleManager, prefs: LedPrefs) {
                         Text("明るさ: ${dBright.toInt()}%", color = TextPrimary, fontSize = 12.sp)
                         Slider(
                             value = dBright,
-                            onValueChange = { dBright = it },
+                            onValueChange = { dBright = it; manager.setZoneColor(selectedZone, dr, dg, db, it.toInt()) },
                             valueRange = 0f..100f,
                             colors = SliderDefaults.colors(
                                 thumbColor = Color(dr, dg, db),

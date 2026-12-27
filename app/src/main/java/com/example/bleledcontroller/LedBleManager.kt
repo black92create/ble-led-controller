@@ -105,34 +105,10 @@ class LedBleManager(
     }
 
     private fun saveDeviceColorIndividual(spec: LedDeviceSpec, r: Int, g: Int, b: Int, brightness: Int, isOn: Boolean) {
-        val saved = runCatching {
-            val cMethod = prefs.javaClass.getMethod(
-                "saveDeviceColor",
-                String::class.java,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType
-            )
-            val bMethod = prefs.javaClass.getMethod(
-                "saveDeviceBrightness",
-                String::class.java,
-                Int::class.javaPrimitiveType
-            )
-            val pMethod = prefs.javaClass.getMethod(
-                "saveDevicePower",
-                String::class.java,
-                Boolean::class.javaPrimitiveType
-            )
-            cMethod.invoke(prefs, spec.id, r, g, b)
-            bMethod.invoke(prefs, spec.id, brightness)
-            pMethod.invoke(prefs, spec.id, isOn)
-            true
-        }.getOrDefault(false)
-        if (!saved) {
-            prefs.saveZoneColor(zoneForSpec(spec), r, g, b)
-            prefs.saveZoneBrightness(zoneForSpec(spec), brightness)
-            prefs.saveZonePower(zoneForSpec(spec), isOn)
-        }
+        prefs.saveDevicePower(spec.id, isOn)
+        prefs.saveZoneColor(zoneForSpec(spec), r, g, b)
+        prefs.saveZoneBrightness(zoneForSpec(spec), brightness)
+        prefs.saveZonePower(zoneForSpec(spec), isOn)
     }
 
     private fun isStarlightSpec(spec: LedDeviceSpec): Boolean {
@@ -293,7 +269,7 @@ class LedBleManager(
                     val sb = scaleColor(saved.b, saved.brightness)
                     if (saved.isOn) {
                         // Override the built-in white opening with the saved color right away.
-                        writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                         writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
                         if (spec.id != "eyeline" && spec.id != "angel_eye") {
                             val waitMs = prefs.loadWelcomeDelaySeconds() * 1000L
@@ -301,7 +277,7 @@ class LedBleManager(
                             while (waited < waitMs) {
                                 delay(300)
                                 waited += 300
-                                writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                             }
                         }
                         // Welcome sequence in the previously saved color.
@@ -390,7 +366,7 @@ class LedBleManager(
                         }
                     }
                     val restoreCmd = if (saved.isOn) {
-                        spec.colorCommand(sr, sg, sb, nextSeq())
+                        spec.colorCommand(saved.r, saved.g, saved.b, nextSeq())
                     } else {
                         spec.powerCommand(false, sr, sg, sb, nextSeq())
                     }
@@ -483,7 +459,7 @@ class LedBleManager(
                     }
                     else -> writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
                 }
-                writeRaw(spec, spec.colorCommand(sr, sg, sb, nextSeq()))
+                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                 writeRaw(spec, spec.brightnessCommand(saved.brightness, nextSeq()))
             }
         }
@@ -495,6 +471,13 @@ class LedBleManager(
         val sb = scaleColor(b, brightness)
 
         val targets = specsForZone(zone)
+        if (zone == "headlight") {
+            listOf("angel_eye", "eyeline").forEach { z ->
+                prefs.saveZoneColor(z, r, g, b)
+                prefs.saveZoneBrightness(z, brightness)
+                prefs.saveZonePower(z, true)
+            }
+        }
         if (zone == "all") {
             listOf("eyeline", "angel_eye", "headlight", "interior", "ambient_upper").forEach { z ->
                 prefs.saveZoneColor(z, r, g, b)
