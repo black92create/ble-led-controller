@@ -298,14 +298,14 @@ class LedBleManager(
                                 // low light, which turned purple into blue.)
                                 writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                                 val target = saved.brightness.coerceIn(1, 100)
-                                (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 5) }.forEach { p ->
+                                (1..24).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 24)) / 2).toInt().coerceIn(1, 5) }.distinct().forEach { p ->
                                     writeRaw(spec, spec.brightnessCommand(p, nextSeq()))
-                                    delay(90)
+                                    delay(40)
                                 }
                                 delay(700)
-                                (1..16).map { i -> (5.0 + (target - 5).coerceAtLeast(0) * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { p ->
+                                (1..48).map { i -> (5.0 + (target - 5).coerceAtLeast(0) * (1 - kotlin.math.cos(Math.PI * i / 48)) / 2).toInt().coerceIn(1, 100) }.distinct().forEach { p ->
                                     writeRaw(spec, spec.brightnessCommand(p, nextSeq()))
-                                    delay(90)
+                                    delay(40)
                                 }
                                 writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                             }
@@ -423,14 +423,14 @@ class LedBleManager(
                         // Theater via brightness command: hue stays exactly the saved color.
                         writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
                         val target = saved.brightness.coerceIn(1, 100)
-                        (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 5) }.forEach { bp ->
+                        (1..24).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 24)) / 2).toInt().coerceIn(1, 5) }.distinct().forEach { bp ->
                             writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
-                            delay(90)
+                            delay(40)
                         }
                         delay(700)
-                        (1..16).map { i -> (5.0 + (target - 5).coerceAtLeast(0) * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { bp ->
+                        (1..48).map { i -> (5.0 + (target - 5).coerceAtLeast(0) * (1 - kotlin.math.cos(Math.PI * i / 48)) / 2).toInt().coerceIn(1, 100) }.distinct().forEach { bp ->
                             writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
-                            delay(90)
+                            delay(40)
                         }
                         writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                     }
