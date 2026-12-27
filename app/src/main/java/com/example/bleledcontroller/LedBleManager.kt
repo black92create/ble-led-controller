@@ -303,16 +303,21 @@ class LedBleManager(
                                     delay(280)
                                 }
                             }
-                            5 -> { // Theater fade: rise to 30%, hold, then rise to full
-                                (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(5) + (1..16).map { i -> (5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
-                                    writeRaw(spec, spec.colorCommand(
-                                        scaleColor(sr, percent),
-                                        scaleColor(sg, percent),
-                                        scaleColor(sb, percent),
-                                        nextSeq()
-                                    ))
-                                    delay(if (percent == 5) 700 else 90)
+                            5 -> { // Theater: dim via the brightness command so the hue never shifts.
+                                // (Scaling RGB down truncates the weaker channel to 0 at
+                                // low light, which turned purple into blue.)
+                                writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                                val target = saved.brightness.coerceIn(1, 100)
+                                (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 5) }.forEach { p ->
+                                    writeRaw(spec, spec.brightnessCommand(p, nextSeq()))
+                                    delay(90)
                                 }
+                                delay(700)
+                                (1..16).map { i -> (5.0 + (target - 5).coerceAtLeast(0) * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { p ->
+                                    writeRaw(spec, spec.brightnessCommand(p, nextSeq()))
+                                    delay(90)
+                                }
+                                writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                             }
                             4 -> { // Flow: systems light up in sequence, as if connecting
                                 if (spec.id == "ambient_upper") {
@@ -429,10 +434,19 @@ class LedBleManager(
                         delay(70)
                     }
                     5 -> {
-                        (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 100) } + listOf(5) + (1..16).map { i -> (5.0 + 95.0 * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { percent ->
-                            writeRaw(spec, spec.colorCommand(scaleColor(sr, percent), scaleColor(sg, percent), scaleColor(sb, percent), nextSeq()))
-                            delay(if (percent == 5) 700 else 90)
+                        // Theater via brightness command: hue stays exactly the saved color.
+                        writeRaw(spec, spec.colorCommand(saved.r, saved.g, saved.b, nextSeq()))
+                        val target = saved.brightness.coerceIn(1, 100)
+                        (1..10).map { i -> (5.0 * (1 - kotlin.math.cos(Math.PI * i / 10)) / 2).toInt().coerceIn(1, 5) }.forEach { bp ->
+                            writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
+                            delay(90)
                         }
+                        delay(700)
+                        (1..16).map { i -> (5.0 + (target - 5).coerceAtLeast(0) * (1 - kotlin.math.cos(Math.PI * i / 16)) / 2).toInt().coerceIn(1, 100) }.forEach { bp ->
+                            writeRaw(spec, spec.brightnessCommand(bp, nextSeq()))
+                            delay(90)
+                        }
+                        writeRaw(spec, spec.brightnessCommand(target, nextSeq()))
                     }
                     4 -> {
                         if (spec.id == "ambient_upper") {
