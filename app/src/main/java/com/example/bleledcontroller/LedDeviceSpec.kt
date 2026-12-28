@@ -122,7 +122,11 @@ data class LedDeviceSpec(
     // Register (Welcome tap) = value 0x00, Cancel = 0x01, by tap order.
     fun welcomeRegisterCommand(register: Boolean): ByteArray? {
         return when (protocol) {
-            LedProtocol.LED_DMX_CAR -> byteArrayOf(
+            // Only the interior main (LEDCAR) has a vendor Welcome setting.
+            // The eyeline (LEDDMX) has none (user-confirmed 2026-12-28), and
+            // sending this frame to it is a suspect in its boot mode turning
+            // rainbow, so it is excluded here.
+            LedProtocol.LED_DMX_CAR -> if (id != "ambient_main") null else byteArrayOf(
                 0x7E, 0xFF.toByte(), 0x12, if (register) 0x00 else 0x01,
                 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xEF.toByte()
             )
