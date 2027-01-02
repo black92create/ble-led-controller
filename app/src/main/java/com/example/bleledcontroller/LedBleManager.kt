@@ -77,6 +77,7 @@ class LedBleManager(
             "headlight" -> LedDeviceSpec.TARGETS.filter { it.id == "eyeline" || it.id == "angel_eye" }
             "interior" -> LedDeviceSpec.TARGETS.filter { it.id != "eyeline" && it.id != "angel_eye" }
             "ambient_upper" -> LedDeviceSpec.TARGETS.filter { it.id == "ambient_upper" }
+            "ambient_main" -> LedDeviceSpec.TARGETS.filter { it.id == "ambient_main" }
             "ambient_pair" -> LedDeviceSpec.TARGETS.filter { it.id == "ambient_main" || it.id == "ambient_upper" }
             else -> LedDeviceSpec.TARGETS
         }
@@ -94,7 +95,21 @@ class LedBleManager(
 
     private fun loadSavedForSpec(spec: LedDeviceSpec): SavedLedState {
         val zoneState = prefs.load(zoneForSpec(spec))
-        return zoneState.copy(isOn = prefs.loadDevicePower(spec.id, zoneState.isOn))
+        // Per-device state wins over the shared zone state, so the interior
+        // main and the upper strip keep their own color/brightness even
+        // though both belong to the "interior" zone.
+        val deviceState = prefs.loadDeviceState(spec.id)
+        val base = if (deviceState != null) {
+            zoneState.copy(
+                r = deviceState.r,
+                g = deviceState.g,
+                b = deviceState.b,
+                brightness = deviceState.brightness
+            )
+        } else {
+            zoneState
+        }
+        return base.copy(isOn = prefs.loadDevicePower(spec.id, zoneState.isOn))
     }
 
 
@@ -106,10 +121,11 @@ class LedBleManager(
     }
 
     private fun saveDeviceColorIndividual(spec: LedDeviceSpec, r: Int, g: Int, b: Int, brightness: Int, isOn: Boolean) {
+        // Save per device only. Writing the shared zone here made the
+        // interior main and the upper strip overwrite each other's saved
+        // brightness, because both map to the "interior" zone.
         prefs.saveDevicePower(spec.id, isOn)
-        prefs.saveZoneColor(zoneForSpec(spec), r, g, b)
-        prefs.saveZoneBrightness(zoneForSpec(spec), brightness)
-        prefs.saveZonePower(zoneForSpec(spec), isOn)
+        prefs.saveDeviceState(spec.id, r, g, b, brightness)
     }
 
     private fun isStarlightSpec(spec: LedDeviceSpec): Boolean {
@@ -526,6 +542,9 @@ class LedBleManager(
                 prefs.saveZoneColor(z, r, g, b)
                 prefs.saveZoneBrightness(z, brightness)
                 prefs.saveZonePower(z, true)
+            }
+            targets.forEach { spec ->
+                saveDeviceColorIndividual(spec, r, g, b, brightness, isOn = true)
             }
         }
         if (zone == "all") {

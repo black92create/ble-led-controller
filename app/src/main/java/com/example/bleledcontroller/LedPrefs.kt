@@ -34,8 +34,40 @@ class LedPrefs(context: Context) {
     }
 
     fun loadZone(zone: String): ZoneColorState {
+        // Single-device zones show the device's own saved state until the
+        // zone itself has been operated at least once.
+        val deviceId = when (zone) {
+            "ambient_main", "ambient_upper", "eyeline", "angel_eye" -> zone
+            else -> null
+        }
+        if (deviceId != null && !prefs.contains("zone_${zone}_bright")) {
+            loadDeviceState(deviceId)?.let { return it }
+        }
         val s = load(zone)
         return ZoneColorState(s.r, s.g, s.b, s.brightness)
+    }
+
+    // Per-device color/brightness. Zone saves are shared by design (the
+    // interior zone covers main + upper + star mat), so restoring a device
+    // from its zone made separately adjusted devices snap back to the same
+    // brightness. Device state, once saved, wins over the zone state.
+    fun saveDeviceState(deviceId: String, r: Int, g: Int, b: Int, brightness: Int) {
+        prefs.edit()
+            .putInt("device_${deviceId}_r", r.coerceIn(0, 255))
+            .putInt("device_${deviceId}_g", g.coerceIn(0, 255))
+            .putInt("device_${deviceId}_b", b.coerceIn(0, 255))
+            .putInt("device_${deviceId}_bright", brightness.coerceIn(0, 100))
+            .apply()
+    }
+
+    fun loadDeviceState(deviceId: String): ZoneColorState? {
+        if (!prefs.contains("device_${deviceId}_bright")) return null
+        return ZoneColorState(
+            r = prefs.getInt("device_${deviceId}_r", 255).coerceIn(0, 255),
+            g = prefs.getInt("device_${deviceId}_g", 255).coerceIn(0, 255),
+            b = prefs.getInt("device_${deviceId}_b", 255).coerceIn(0, 255),
+            brightness = prefs.getInt("device_${deviceId}_bright", 100).coerceIn(0, 100)
+        )
     }
 
     fun load(): SavedLedState = load("all")
